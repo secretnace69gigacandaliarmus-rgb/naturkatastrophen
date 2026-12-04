@@ -251,6 +251,16 @@ def meteor_schweif(w=64, h=256):
     return np.dstack([rr, gg, bb, a])
 
 
+def regenvorhang(w=64, h=256):
+    """Ferner Regenschauer: grauer Schleier mit senkrechten Schlieren (kachelbar)."""
+    n1 = kachel_rauschen(w, h, 1.2, aniso=(1.0, 0.12))
+    n2 = kachel_rauschen(w, h, 1.6)
+    schlieren = T.smoothstep(0.35, 0.9, n1)
+    alpha = np.clip(0.38 + 0.5 * schlieren + 0.15 * (n2 - 0.5), 0, 1)
+    hell = 0.82 + 0.18 * schlieren
+    return np.dstack([hell, hell * 1.01, hell * 1.03, alpha])
+
+
 def main():
     b = os.path.join(TEX, "block")
     T.speichern(os.path.join(b, "meteoritengestein.png"), meteoritengestein())
@@ -276,6 +286,7 @@ def main():
     T.speichern(os.path.join(u, "staubwand.png"), staubwand())
     T.speichern(os.path.join(TEX, "entity", "feuer.png"), feuer())
     T.speichern(os.path.join(TEX, "entity", "meteor_glut.png"), meteor_glut())
+    T.speichern(os.path.join(TEX, "umwelt", "regenvorhang.png"), regenvorhang())
     T.speichern(os.path.join(TEX, "entity", "meteor_schweif.png"), meteor_schweif())
     print("Texturen v3 erzeugt.")
 

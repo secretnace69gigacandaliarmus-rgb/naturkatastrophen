@@ -180,9 +180,11 @@ public final class WetterClient {
         windX += ((float) wx - windX) * 0.05f;
         windZ += ((float) wz - windZ) * 0.05f;
         if (herrschend != null) {
-            mischen(himmelFarbe, herrschend.himmelR(), herrschend.himmelG(), herrschend.himmelB(), 0.03f);
-            mischen(nebelFarbe, herrschend.nebelR(), herrschend.nebelG(), herrschend.nebelB(), 0.03f);
-            mischen(deckFarbe, herrschend.deckR(), herrschend.deckG(), herrschend.deckB(), 0.03f);
+            // beim Betreten einer Zelle (noch kaum Einfluss) die Farben sofort uebernehmen, sonst Grauschleier
+            float tempo = himmel < 0.04f && nebel < 0.04f ? 1f : 0.03f;
+            mischen(himmelFarbe, herrschend.himmelR(), herrschend.himmelG(), herrschend.himmelB(), tempo);
+            mischen(nebelFarbe, herrschend.nebelR(), herrschend.nebelG(), herrschend.nebelB(), tempo);
+            mischen(deckFarbe, herrschend.deckR(), herrschend.deckG(), herrschend.deckB(), tempo);
             nebelEnde += (herrschend.nebelEnde() - nebelEnde) * 0.03f;
             niederschlagArt = herrschend.niederschlag();
         }
@@ -343,6 +345,8 @@ public final class WetterClient {
      * Wolkenbasis und auf der Rueckseite ist es fast trocken - dort sieht man den Tornado.
      */
     private static float regenFaktor(Zelle z, double px, double pz) {
+        if (z.typ == WetterTyp.HURRIKAN) return 1.6f;
+        if (z.typ == WetterTyp.STARKREGEN) return 1.3f;
         if (z.typ != WetterTyp.SUPERZELLE) return 1f;
         double dx = px - z.x, dz = pz - z.z;
         double d = Math.sqrt(dx * dx + dz * dz);
@@ -372,13 +376,7 @@ public final class WetterClient {
      * Minecraft faerbt das Himmelslicht blau, wenn der Himmel dunkel wird (Mondlicht). Bei Unwettern soll das Licht
      * grau bleiben: der Blauanteil wird an Rot/Gruen angeglichen.
      */
-    private static boolean lichtGemeldet;
-
     public static float lichtBlau(float rg, float b) {
-        if (!lichtGemeldet) {
-            lichtGemeldet = true;
-            de.naturkatastrophen.Naturkatastrophen.LOGGER.info("Wetterlicht aktiv");
-        }
         return MathHelper.lerp(MathHelper.clamp(dunkel * 2.2f, 0f, 1f), b, Math.min(1f, rg * 1.05f));
     }
 

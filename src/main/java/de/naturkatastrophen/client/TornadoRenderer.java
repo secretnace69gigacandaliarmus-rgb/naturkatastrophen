@@ -28,6 +28,8 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
     private static final int SEGMENTE = 40;
     private static final float ZWEI_PI = (float) (Math.PI * 2);
     private static final int VOLL_HELL = LightmapTextureManager.MAX_LIGHT_COORDINATE;
+    // Kamera relativ zum Tornado (fuer weiche Silhouetten); der Renderer laeuft nur im Render-Thread
+    private float kx, ky, kz;
 
     /** Eine Huelle: Radiusfaktor, Deckkraft, Farbe, Drehtempo, Texturwiederholung, sichtbar bis Hoehe t. */
     private record Huelle(float faktor, float alpha, float r, float g, float b, float dreh, int uWdh, float bis) {}
@@ -90,6 +92,10 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
         float hoehe = TornadoEntity.hoehe(form);
         float unten = 1f - MathHelper.clamp(s * 1.5f, 0f, 1f); // Trichter senkt sich aus der Wolke
 
+        net.minecraft.util.math.Vec3d kam = this.dispatcher.camera.getPos().subtract(entity.getLerpedPos(tickDelta));
+        kx = (float) kam.x;
+        ky = (float) kam.y;
+        kz = (float) kam.z;
         MatrixStack.Entry eintrag = matrices.peek();
         Matrix4f pos = eintrag.getPositionMatrix();
         Matrix3f nrm = eintrag.getNormalMatrix();
@@ -130,9 +136,11 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
         }
 
         if (unten < 0.05f) staubkragen(vertexConsumers, pos, nrm, zeit, s, form, g, light);
-        VertexConsumer dc = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucent(DECKE));
-        double tornadoY = MathHelper.lerp(tickDelta, entity.prevY, entity.getY());
-        wolkendecke(dc, pos, zeit, s, form, g, hoehe, tornadoY, this.dispatcher.camera.getPos().y, light);
+        if (form != TornadoEntity.FEUER) { // ein Feuerwirbel haengt nicht an einer Gewitterwolke
+            VertexConsumer dc = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucent(DECKE));
+            double tornadoY = MathHelper.lerp(tickDelta, entity.prevY, entity.getY());
+            wolkendecke(dc, pos, zeit, s, form, g, hoehe, tornadoY, this.dispatcher.camera.getPos().y, light);
+        }
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light);
     }
 
@@ -167,6 +175,7 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
         float v = t * 2.5f - zeit * 0.006f;
         float a = h.alpha() * MathHelper.clamp((t - unten) / 0.08f, 0f, 1f) * (1f - glatt(0.72f, 1f, t))
                 * (h.bis() < 1f ? 1f - glatt(h.bis() - 0.15f, h.bis(), t) : 1f);
+        a *= 0.18f + 0.82f * frontal(x, y, z, MathHelper.cos(w), 0f, MathHelper.sin(w));
         float braun = 1f - glatt(0.02f, 0.2f, t);
         float rr = h.r() * (1f + 0.15f * braun), gg = h.g() * (1f + 0.04f * braun), bb = h.b() * (1.04f - 0.12f * braun);
         vc.vertex(pos, x, y, z).color(Math.min(1f, rr), Math.min(1f, gg), Math.min(1f, bb), a).texture(u, v)
@@ -260,9 +269,23 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
         float u = (MathHelper.cos(w + dreh) * r) / 45f;
         float v = (MathHelper.sin(w + dreh) * r) / 45f;
         float a = 0.95f * (1f - glatt(0.55f, 1f, rel)) * MathHelper.clamp(s * 2.5f, 0f, 1f);
+        // Neigung der Glocke -> Flaechennormale; wo man flach darauf schaut, weich ausblenden
+        float rel2 = Math.min(1f, rel + 0.02f);
+        float y2 = hoehe - 3f + (oben - hoehe + 3f) * glatt(0f, 1f, rel2) * (0.55f + 0.45f * rel2);
+        float steig = (y2 - y) / Math.max(0.01f, (maxR - rTop * 0.9f) * (rel2 - rel));
+        a *= 0.15f + 0.85f * frontal(x, y, z, -steig * MathHelper.cos(w), 1f, -steig * MathHelper.sin(w));
         float h = hell * (0.85f + 0.3f * rel);
         vc.vertex(pos, x, y, z).color(h, h * 1.02f, h * 1.04f, a).texture(u, v).overlay(OverlayTexture.DEFAULT_UV)
                 .light(licht).normal(0f, -1f, 0f).next();
+    }
+
+    /** 1 = man schaut senkrecht auf die Flaeche, 0 = man sieht sie genau von der Kante. */
+    private float frontal(float x, float y, float z, float nx, float ny, float nz) {
+        float vx = x - kx, vy = y - ky, vz = z - kz;
+        float vl = MathHelper.sqrt(vx * vx + vy * vy + vz * vz);
+        float nl = MathHelper.sqrt(nx * nx + ny * ny + nz * nz);
+        if (vl < 1e-3f || nl < 1e-3f) return 1f;
+        return glatt(0.04f, 0.55f, Math.abs(vx * nx + vy * ny + vz * nz) / (vl * nl));
     }
 
     private static float glatt(float a, float b, float x) {

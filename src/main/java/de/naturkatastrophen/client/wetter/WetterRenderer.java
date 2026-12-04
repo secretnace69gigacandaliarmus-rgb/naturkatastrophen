@@ -27,6 +27,7 @@ import org.joml.Matrix4f;
 public final class WetterRenderer {
     private static final Identifier WOLKEN = id("sturmwolken");
     private static final Identifier STAUBWAND = id("staubwand");
+    private static final Identifier VORHANG = id("regenvorhang");
     private static final Identifier[] NIEDERSCHLAG = {null, id("regen"), id("hagel"), id("schnee"), id("sand"), id("asche")};
     // je Art: Fallgeschwindigkeit der Textur, Schraeglage durch Wind, Alpha, seitliches Treiben, Farbe
     private static final float[] FALL = {0, 0.09f, 0.16f, 0.010f, 0.004f, 0.008f};
@@ -59,6 +60,7 @@ public final class WetterRenderer {
         RenderSystem.setShader(GameRenderer::getParticleProgram);
 
         decken(m, k, zeit);
+        vorhaenge(m, k, zeit);
         // die Staubwand ist viele hundert Bloecke breit: sie soll nicht im normalen Sichtweiten-Nebel verschwinden
         float nebelStart = RenderSystem.getShaderFogStart(), nebelEnde = RenderSystem.getShaderFogEnd();
         if (!WetterClient.nebelAktiv()) {
@@ -152,6 +154,88 @@ public final class WetterRenderer {
                 cb = MathHelper.lerp(0.5f, o.deckB(), f[2]) * hell;
         bb.vertex(m, (float) (wx - k.x), (float) (y - k.y), (float) (wz - k.z)).texture(u, v).color(cr, cg, cb, a)
                 .light(HIMMEL_LICHT).next();
+    }
+
+    // ------------------------------------------------------------ Regenvorhaenge (ferne Schauer)
+
+    private static boolean hatVorhang(WetterTyp t) {
+        return t == WetterTyp.SUPERZELLE || t == WetterTyp.GEWITTER || t == WetterTyp.HURRIKAN
+                || t == WetterTyp.HAGEL || t == WetterTyp.STARKREGEN;
+    }
+
+    private static float zufall(int h) {
+        h ^= h >>> 16;
+        h *= 0x7feb352d;
+        h ^= h >>> 15;
+        h *= 0x846ca68b;
+        h ^= h >>> 16;
+        return (h & 0xFFFF) / 65535f;
+    }
+
+    /** Graue Niederschlagsschleier, die aus der Wolkenbasis haengen: man sieht Schauer schon von weitem. */
+    private static void vorhaenge(Matrix4f m, Vec3d k, float zeit) {
+        boolean etwas = false;
+        for (WetterClient.Zelle z : WetterClient.zellen()) if (hatVorhang(z.typ) && z.staerke > 0.05f) etwas = true;
+        if (!etwas) return;
+        RenderSystem.setShaderTexture(0, VORHANG);
+        BufferBuilder bb = Tessellator.getInstance().getBuffer();
+        bb.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
+        float oben = (float) Math.max(168, k.y + 55) - 3;
+        float unten = (float) k.y - 45;
+        for (WetterClient.Zelle z : WetterClient.zellen()) {
+            if (!hatVorhang(z.typ) || z.staerke <= 0.05f) continue;
+            int n = z.typ == WetterTyp.HURRIKAN ? 12 : 7;
+            double wl = Math.sqrt(z.windX * z.windX + z.windZ * z.windZ);
+            double zug = wl > 1e-4 ? Math.atan2(z.windZ, z.windX) : 0;
+            for (int i = 0; i < n; i++) {
+                int h = z.id * 7919 + i * 104729;
+                float r1 = zufall(h), r2 = zufall(h + 1), r3 = zufall(h + 2);
+                double a;
+                if (z.typ == WetterTyp.SUPERZELLE) a = zug - Math.PI / 2 + (r1 - 0.5) * 2.2; // Vorderflanke
+                else a = i * Math.PI * 2 / n + r1 * 0.7 + zeit * (z.typ == WetterTyp.HURRIKAN ? 0.0004 : 0.0001);
+                double rad = z.radius * (0.28 + 0.55 * r2);
+                if (z.typ == WetterTyp.HURRIKAN && rad < z.extra * 1.6) rad = z.extra * 1.6 + r2 * 40; // nicht im Auge
+                double cx = z.x + Math.cos(a) * rad, cz = z.z + Math.sin(a) * rad;
+                float breite = 20f + 34f * r3;
+                float hell = z.typ == WetterTyp.HAGEL ? 0.78f : 0.6f;
+                vorhang(bb, m, k, cx, cz, breite, unten, oben, z.staerke, hell, zeit, r1);
+            }
+        }
+        Tessellator.getInstance().draw();
+    }
+
+    private static void vorhang(BufferBuilder bb, Matrix4f m, Vec3d k, double cx, double cz, float breite, float unten,
+                                float oben, float staerke, float hell, float zeit, float phase) {
+        double dx = cx - k.x, dz = cz - k.z;
+        double d = Math.sqrt(dx * dx + dz * dz);
+        if (d < breite * 0.6) return; // mittendrin: dann regnet es um die Kamera herum
+        float naehe = glatt(breite * 0.6f, breite * 1.6f, (float) d);
+        double sx = -dz / d, sz = dx / d;
+        int quer = 8, hoch = 6;
+        for (int i = 0; i < quer; i++) {
+            for (int j = 0; j < hoch; j++) {
+                vorhangPunkt(bb, m, k, cx, cz, sx, sz, breite, unten, oben, i / (float) quer, j / (float) hoch, staerke, hell, zeit, phase, naehe);
+                vorhangPunkt(bb, m, k, cx, cz, sx, sz, breite, unten, oben, i / (float) quer, (j + 1) / (float) hoch, staerke, hell, zeit, phase, naehe);
+                vorhangPunkt(bb, m, k, cx, cz, sx, sz, breite, unten, oben, (i + 1) / (float) quer, (j + 1) / (float) hoch, staerke, hell, zeit, phase, naehe);
+                vorhangPunkt(bb, m, k, cx, cz, sx, sz, breite, unten, oben, (i + 1) / (float) quer, j / (float) hoch, staerke, hell, zeit, phase, naehe);
+            }
+        }
+    }
+
+    private static void vorhangPunkt(BufferBuilder bb, Matrix4f m, Vec3d k, double cx, double cz, double sx, double sz,
+                                     float breite, float unten, float oben, float u, float t, float staerke, float hell,
+                                     float zeit, float phase, float naehe) {
+        float q = u * 2 - 1;
+        // unten etwas breiter (der Schauer faechert auf) und leicht im Wind geneigt
+        float b = breite * (1f + 0.25f * (1 - t));
+        double x = cx + sx * q * b, z = cz + sz * q * b;
+        float y = unten + (oben - unten) * t;
+        float profil = MathHelper.cos(q * (float) Math.PI / 2);
+        profil *= profil;
+        float a = 0.5f * staerke * naehe * profil * (0.75f + 0.25f * t) * (1 - glatt(0.9f, 1f, t) * 0.5f);
+        float tu = u * breite / 10f + phase * 3, tv = y / 14f - zeit * 0.035f;
+        bb.vertex(m, (float) (x - k.x), y - (float) k.y, (float) (z - k.z)).texture(tu, tv)
+                .color(hell, hell * 1.02f, hell * 1.05f, a).light(HIMMEL_LICHT).next();
     }
 
     // ------------------------------------------------------------ Staubwand (Haboob)

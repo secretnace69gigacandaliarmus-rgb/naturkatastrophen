@@ -28,7 +28,6 @@ import org.joml.Matrix4f;
 public class MeteorRenderer extends EntityRenderer<MeteorEntity> {
     private static final Identifier GLUT = new Identifier(Naturkatastrophen.MOD_ID, "textures/entity/meteor_glut.png");
     private static final Identifier SCHWEIF = new Identifier(Naturkatastrophen.MOD_ID, "textures/entity/meteor_schweif.png");
-    private static final Identifier RAUCH = new Identifier(Naturkatastrophen.MOD_ID, "textures/entity/tornado.png");
     private static final int HELL = LightmapTextureManager.MAX_LIGHT_COORDINATE;
     private final BlockRenderManager bloecke;
 
@@ -55,8 +54,8 @@ public class MeteorRenderer extends EntityRenderer<MeteorEntity> {
         Matrix3f nrm = e.getNormalMatrix();
 
         // Rauchfahne (dunkel, breit, lang)
-        VertexConsumer rauch = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucent(RAUCH));
-        band(rauch, pos, nrm, hinten, blick, g * 1.6f, g * 7f, 34f * g, 0.22f, 0.2f, 0.19f, 0.75f, zeit * 0.01f, light);
+        VertexConsumer rauch = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucent(SCHWEIF));
+        band(rauch, pos, nrm, hinten, blick, g * 2.2f, g * 6f, 40f * g, 0.16f, 0.15f, 0.15f, 0.85f, zeit * 0.01f, light);
         // Feuerschweif (leuchtend) aussen orange, innen weissgelb
         VertexConsumer feuer = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucentEmissive(SCHWEIF));
         band(feuer, pos, nrm, hinten, blick, g * 1.9f, g * 1.2f, 22f * g, 1f, 0.75f, 0.45f, 1f, zeit * 0.04f, HELL);
@@ -76,11 +75,11 @@ public class MeteorRenderer extends EntityRenderer<MeteorEntity> {
         matrices.push();
         matrices.multiply(this.dispatcher.getRotation());
         float puls = 1f + 0.08f * MathHelper.sin(zeit * 0.9f) + 0.05f * MathHelper.sin(zeit * 2.3f);
-        float s = g * 2.6f * puls;
+        float s = g * 3.4f * puls;
         MatrixStack.Entry b = matrices.peek();
         VertexConsumer glut = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucentEmissive(GLUT));
         quad(glut, b.getPositionMatrix(), b.getNormalMatrix(), s, 1f, 0.9f, 0.7f, 1f);
-        quad(glut, b.getPositionMatrix(), b.getNormalMatrix(), s * 2.4f, 1f, 0.55f, 0.25f, 0.45f);
+        quad(glut, b.getPositionMatrix(), b.getNormalMatrix(), s * 2.8f, 1f, 0.55f, 0.25f, 0.5f);
         matrices.pop();
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light);
     }
