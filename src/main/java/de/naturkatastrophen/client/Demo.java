@@ -269,7 +269,7 @@ public final class Demo {
                     Katastrophe k = KatastrophenManager.starte(w, typ, p.getPos(), p, true, option);
                     if (k != null) letztesZiel = k.getPosition();
                     // die Kamera ist der Spieler: der Tornado soll ihr nicht hinterherjagen
-                    for (Katastrophe a : KatastrophenManager.liste()) if (a instanceof Tornado t) t.zielLoeschen();
+                    for (Katastrophe a : KatastrophenManager.liste()) if (a instanceof Tornado tor) tor.zielLoeschen();
                     Naturkatastrophen.LOGGER.info("DEMO {} gestartet bei {}", typ, k != null ? k.getPosition() : "nein");
                 });
             }
@@ -417,7 +417,7 @@ public final class Demo {
                 letzterTyp = Typ.TORNADO;
                 Katastrophe k = KatastrophenManager.starte(w, Typ.TORNADO, p.getPos().add(meer.getOffsetX() * 40, 0, meer.getOffsetZ() * 40),
                         p, true, "wasserhose");
-                if (k instanceof Tornado t) t.zielLoeschen();
+                if (k instanceof Tornado tor) tor.zielLoeschen();
                 if (k != null) letztesZiel = k.getPosition();
                 Naturkatastrophen.LOGGER.info("DEMO WASSERHOSE gestartet bei {}", k != null ? k.getPosition() : "nein");
             });
