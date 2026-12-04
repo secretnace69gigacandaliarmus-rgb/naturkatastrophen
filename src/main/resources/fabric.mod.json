@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "naturkatastrophen",
+  "version": "${version}",
+  "name": "Naturkatastrophen",
+  "description": "Tornados, Tsunamis, Erdbeben und Vulkane fuer Minecraft 1.20.1. Laeuft rein serverseitig.",
+  "authors": ["Naturkatastrophen-Mod"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["de.naturkatastrophen.Naturkatastrophen"]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}
