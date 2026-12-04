@@ -65,8 +65,8 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
                     new Huelle(1.0f, 0.93f, 0.29f, 0.29f, 0.31f, 0.026f, 4, 1f),
                     new Huelle(1.16f, 0.6f, 0.38f, 0.37f, 0.38f, 0.018f, 4, 1f)};
             case TornadoEntity.MEHRFACH -> new Huelle[]{
-                    new Huelle(1.0f, 0.34f, 0.42f, 0.42f, 0.45f, 0.03f, 3, 1f),
-                    new Huelle(1.2f, 0.22f, 0.50f, 0.50f, 0.52f, 0.02f, 3, 1f)};
+                    new Huelle(1.0f, 0.55f, 0.40f, 0.40f, 0.43f, 0.03f, 3, 1f),
+                    new Huelle(1.2f, 0.35f, 0.48f, 0.48f, 0.50f, 0.02f, 3, 1f)};
             case TornadoEntity.WASSERHOSE -> new Huelle[]{
                     new Huelle(0.85f, 0.9f, 0.74f, 0.78f, 0.84f, 0.07f, 2, 1f),
                     new Huelle(1.35f, 0.4f, 0.84f, 0.87f, 0.92f, 0.05f, 2, 1f)};
@@ -103,6 +103,8 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
         if (form == TornadoEntity.FEUER) {
             VertexConsumer feuer = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucentEmissive(FEUER));
             huelle(feuer, pos, nrm, zeit, unten, hoehe, hauptachse, hauptradius,
+                    new Huelle(0.42f, 1.0f, 1.0f, 0.95f, 0.7f, 0.13f, 2, 0.7f), VOLL_HELL);
+            huelle(feuer, pos, nrm, zeit, unten, hoehe, hauptachse, hauptradius,
                     new Huelle(0.7f, 0.95f, 1.0f, 0.85f, 0.45f, 0.10f, 2, 0.85f), VOLL_HELL);
             huelle(feuer, pos, nrm, zeit, unten, hoehe, hauptachse, hauptradius,
                     new Huelle(1.0f, 0.75f, 1.0f, 0.5f, 0.15f, 0.07f, 3, 0.7f), VOLL_HELL);
@@ -129,7 +131,8 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
 
         if (unten < 0.05f) staubkragen(vertexConsumers, pos, nrm, zeit, s, form, g, light);
         VertexConsumer dc = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucent(DECKE));
-        wolkendecke(dc, pos, zeit, s, form, g, hoehe, light);
+        double tornadoY = MathHelper.lerp(tickDelta, entity.prevY, entity.getY());
+        wolkendecke(dc, pos, zeit, s, form, g, hoehe, tornadoY, this.dispatcher.camera.getPos().y, light);
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light);
     }
 
@@ -221,35 +224,44 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
                 .light(licht).normal(nrm, MathHelper.cos(w), 0f, MathHelper.sin(w)).next();
     }
 
-    private void wolkendecke(VertexConsumer vc, Matrix4f pos, float zeit, float s, int form, float g, float hoehe, int licht) {
-        int ringe = 9;
-        float maxR = (30f + 14f * s) * (form == TornadoEntity.KEIL ? 1.4f : 1f) * Math.max(1f, g);
+    /**
+     * Wandwolke und Mesozyklone: eine dunkle, langsam rotierende Wolkenglocke, die den Trichter oben mit der
+     * Gewitterwolkendecke verbindet (die Decke liegt bei y = max(168, Kamera + 55), siehe WetterRenderer).
+     */
+    private void wolkendecke(VertexConsumer vc, Matrix4f pos, float zeit, float s, int form, float g, float hoehe,
+                             double tornadoY, double kameraY, int licht) {
+        int ringe = 12;
+        float maxR = (62f + 10f * s) * (form == TornadoEntity.KEIL ? 1.3f : 1f) * Math.max(1f, g);
+        float oben = (float) (Math.max(168.0, kameraY + 55.0) - tornadoY);
         float ox = TornadoEntity.versatzX(1f, zeit, form), oz = TornadoEntity.versatzZ(1f, zeit, form);
-        float hell = form == TornadoEntity.FEUER ? 0.16f : form == TornadoEntity.WASSERHOSE ? 0.45f : 0.30f;
+        float rTop = TornadoEntity.trichterRadius(1f, s, form, g);
+        float hell = form == TornadoEntity.FEUER ? 0.16f : form == TornadoEntity.WASSERHOSE ? 0.34f : 0.24f;
         for (int k = 0; k < ringe; k++) {
-            float r0 = k / (float) ringe * maxR, r1 = (k + 1) / (float) ringe * maxR;
+            float r0 = k / (float) ringe, r1 = (k + 1) / (float) ringe;
             for (int j = 0; j < SEGMENTE; j++) {
                 float w0 = j / (float) SEGMENTE * ZWEI_PI, w1 = (j + 1) / (float) SEGMENTE * ZWEI_PI;
-                deckenEcke(vc, pos, r0, w0, maxR, ox, oz, zeit, s, hoehe, hell, licht);
-                deckenEcke(vc, pos, r0, w1, maxR, ox, oz, zeit, s, hoehe, hell, licht);
-                deckenEcke(vc, pos, r1, w1, maxR, ox, oz, zeit, s, hoehe, hell, licht);
-                deckenEcke(vc, pos, r1, w0, maxR, ox, oz, zeit, s, hoehe, hell, licht);
+                deckenEcke(vc, pos, r0, w0, rTop, maxR, ox, oz, zeit, s, hoehe, oben, hell, licht);
+                deckenEcke(vc, pos, r0, w1, rTop, maxR, ox, oz, zeit, s, hoehe, oben, hell, licht);
+                deckenEcke(vc, pos, r1, w1, rTop, maxR, ox, oz, zeit, s, hoehe, oben, hell, licht);
+                deckenEcke(vc, pos, r1, w0, rTop, maxR, ox, oz, zeit, s, hoehe, oben, hell, licht);
             }
         }
     }
 
-    private void deckenEcke(VertexConsumer vc, Matrix4f pos, float r, float w, float maxR, float ox, float oz,
-                            float zeit, float s, float hoehe, float hell, int licht) {
-        float rel = r / maxR;
-        float x = ox + MathHelper.cos(w) * r;
-        float z = oz + MathHelper.sin(w) * r;
-        float y = hoehe + 2f - 9f * (1f - rel) * (1f - rel) * s;
-        float dreh = zeit * 0.004f;
-        float u = (MathHelper.cos(w + dreh) * r) / 40f;
-        float v = (MathHelper.sin(w + dreh) * r) / 40f;
-        float a = 0.92f * (1f - rel * rel * rel) * MathHelper.clamp(s * 2.5f, 0f, 1f);
-        float h = hell + 0.1f * rel;
-        vc.vertex(pos, x, y, z).color(h, h, h * 1.05f, a).texture(u, v).overlay(OverlayTexture.DEFAULT_UV)
+    private void deckenEcke(VertexConsumer vc, Matrix4f pos, float rel, float w, float rTop, float maxR, float ox, float oz,
+                            float zeit, float s, float hoehe, float oben, float hell, int licht) {
+        float r = rTop * 0.9f + (maxR - rTop * 0.9f) * rel;
+        float wulst = 1f + 0.06f * MathHelper.sin(w * 5f + zeit * 0.01f + rel * 4f);
+        float x = ox + MathHelper.cos(w) * r * wulst;
+        float z = oz + MathHelper.sin(w) * r * wulst;
+        // Glockenform: innen tief (Trichteransatz), nach aussen steigt sie zur Wolkendecke auf
+        float y = hoehe - 3f + (oben - hoehe + 3f) * glatt(0f, 1f, rel) * (0.55f + 0.45f * rel);
+        float dreh = zeit * 0.006f;
+        float u = (MathHelper.cos(w + dreh) * r) / 45f;
+        float v = (MathHelper.sin(w + dreh) * r) / 45f;
+        float a = 0.95f * (1f - glatt(0.55f, 1f, rel)) * MathHelper.clamp(s * 2.5f, 0f, 1f);
+        float h = hell * (0.85f + 0.3f * rel);
+        vc.vertex(pos, x, y, z).color(h, h * 1.02f, h * 1.04f, a).texture(u, v).overlay(OverlayTexture.DEFAULT_UV)
                 .light(licht).normal(0f, -1f, 0f).next();
     }
 

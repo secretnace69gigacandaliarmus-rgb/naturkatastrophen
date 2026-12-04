@@ -50,7 +50,6 @@ public class Sturzflut extends Katastrophe {
         this.stromX = Math.cos(a);
         this.stromZ = Math.sin(a);
         wetter(WetterTyp.STARKREGEN, quelle.getX(), quelle.getZ(), 160f);
-        world.setWeather(0, 4000, true, true);
     }
 
     @Override

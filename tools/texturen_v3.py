@@ -222,6 +222,35 @@ def feuer(w=128, h=256):
     return np.dstack([r, g, b, alpha])
 
 
+def meteor_glut(n=64):
+    """Leuchtender Feuerball um den Meteor: weisser Kern, gelb, orange, aussen durchsichtig."""
+    y, x = np.mgrid[0:n, 0:n]
+    r = np.sqrt((x - n / 2 + 0.5) ** 2 + (y - n / 2 + 0.5) ** 2) / (n / 2)
+    kern = np.clip(1 - r / 0.35, 0, 1) ** 1.5
+    hof = np.exp(-(r / 0.55) ** 2)
+    rr = np.clip(0.9 * hof + kern, 0, 1)
+    gg = np.clip(0.55 * hof + 0.9 * kern, 0, 1)
+    bb = np.clip(0.18 * hof + 0.8 * kern ** 2, 0, 1)
+    a = np.clip(hof * 1.1, 0, 1) * np.clip((1 - r) / 0.15, 0, 1)
+    return np.dstack([rr, gg, bb, a])
+
+
+def meteor_schweif(w=64, h=256):
+    """Feuerschweif: quer ein weiches Profil, laengs vom Kopf (oben) zum Ende verblassend, mit Flammenzungen."""
+    n = kachel_rauschen(w, h, 1.3, aniso=(1.0, 0.3))
+    y, x = np.mgrid[0:h, 0:w]
+    q = np.abs(x - w / 2 + 0.5) / (w / 2)
+    t = y / (h - 1)
+    breite = 0.35 + 0.65 * (1 - t) ** 0.5
+    profil = np.exp(-(q / (0.55 * breite)) ** 2)
+    hitze = np.clip(profil * (1 - t) ** 1.2 * (0.75 + 0.5 * n), 0, 1)
+    rr = np.clip(0.55 + 0.6 * hitze, 0, 1)
+    gg = np.clip(0.18 + 0.85 * hitze ** 1.3, 0, 1)
+    bb = np.clip(0.05 + 0.7 * hitze ** 3, 0, 1)
+    a = np.clip(profil * (1 - t) ** 0.8 * (0.6 + 0.6 * n), 0, 1)
+    return np.dstack([rr, gg, bb, a])
+
+
 def main():
     b = os.path.join(TEX, "block")
     T.speichern(os.path.join(b, "meteoritengestein.png"), meteoritengestein())
@@ -246,6 +275,8 @@ def main():
         T.speichern(os.path.join(u, f"{art}.png"), niederschlag(art))
     T.speichern(os.path.join(u, "staubwand.png"), staubwand())
     T.speichern(os.path.join(TEX, "entity", "feuer.png"), feuer())
+    T.speichern(os.path.join(TEX, "entity", "meteor_glut.png"), meteor_glut())
+    T.speichern(os.path.join(TEX, "entity", "meteor_schweif.png"), meteor_schweif())
     print("Texturen v3 erzeugt.")
 
 

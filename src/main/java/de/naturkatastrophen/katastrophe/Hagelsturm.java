@@ -32,7 +32,6 @@ public class Hagelsturm extends Katastrophe {
         this.z = ziel.z - dirZ * 90;
         this.dauer = 2600 + random.nextInt(800);
         wetter(WetterTyp.HAGEL, x, z, 130f);
-        world.setWeather(0, dauer + 600, true, true);
         voegelFliehen(ziel, 3);
     }
 
@@ -49,7 +48,6 @@ public class Hagelsturm extends Katastrophe {
             wetter.setzen(x, z, s);
             wetter.wind(dirX * 0.15, dirZ * 0.15);
         }
-        if (alter % 200 == 1) world.setWeather(0, 3000, true, true);
 
         for (ServerPlayerEntity sp : world.getPlayers()) {
             float f = wetter != null ? wetter.einfluss(sp.getX(), sp.getZ()) : 0;

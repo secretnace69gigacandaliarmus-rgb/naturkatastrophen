@@ -115,7 +115,7 @@ public class Bergsturz extends Katastrophe {
             stoppen();
             return;
         }
-        tempo = Math.min(1.1, tempo + 0.015);
+        tempo = Math.min(0.62, tempo + 0.008);
         front += tempo / 2.0;
         int i = Math.min(pfad.size() - 1, (int) front);
         Vec3d p = pfad.get(i);

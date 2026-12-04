@@ -35,9 +35,6 @@ public class Schneesturm extends Katastrophe {
         this.z = ziel.z - Math.sin(a) * 40;
         this.dauer = 3400 + random.nextInt(1000);
         wetter(WetterTyp.SCHNEESTURM, x, z, 170f);
-        if (world.getBiome(BlockPos.ofFloored(ziel)).value().getTemperature() < 0.15f) {
-            world.setWeather(0, dauer + 600, true, false);
-        }
     }
 
     @Override

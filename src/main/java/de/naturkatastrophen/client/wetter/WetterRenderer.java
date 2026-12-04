@@ -193,7 +193,11 @@ public final class WetterRenderer {
         float y = y0 + (y1 - y0) * t;
         float rand = Math.min(glatt(0f, 0.38f, s), glatt(1f, 0.62f, s));
         float kuppe = 1 - glatt(0.45f + 0.25f * (float) Math.sin(w * 7 + lage * 2) * 0.5f + 0.12f, 1f, t);
-        float a = z.staerke * (lage == 0 ? 1f : 0.8f) * kuppe * rand;
+        // wo man die Wand von der Seite sieht, wird sie durchsichtig (sonst sieht man harte Glaskanten)
+        double vx = wx - k.x, vy = y - k.y, vz = wz - k.z;
+        double vl = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        float frontal = vl < 1e-3 ? 1f : (float) Math.abs((vx * Math.cos(w) + vz * Math.sin(w)) / vl);
+        float a = z.staerke * (lage == 0 ? 1f : 0.8f) * kuppe * rand * glatt(0.08f, 0.5f, frontal);
         float u = (float) (s * spanne * 2 * r / 60.0) + lage * 0.31f;
         float v = y / 55f - zeit * 0.0035f;
         float hell = 0.5f + 0.42f * t + (lage == 1 ? 0.08f : 0f);

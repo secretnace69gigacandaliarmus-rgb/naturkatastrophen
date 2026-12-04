@@ -43,7 +43,6 @@ public class Superzelle extends Katastrophe {
         this.z = ziel.z - dirZ * 70;
         this.dauer = 3400 + random.nextInt(800);
         wetter(WetterTyp.SUPERZELLE, x, z, 175f);
-        world.setWeather(0, dauer + 1200, true, true);
         voegelFliehen(ziel, 4);
     }
 
@@ -60,7 +59,6 @@ public class Superzelle extends Katastrophe {
             wetter.setzen(x, z, s);
             wetter.wind(dirX * 0.18, dirZ * 0.18);
         }
-        if (alter % 200 == 1) world.setWeather(0, 3000, true, true);
         if (alter % 120 == 0) tiereFliehen(new Vec3d(x, 64, z), 120);
 
         // Boeiger Wind in der ganzen Zelle

@@ -49,6 +49,13 @@ public class Meteor extends Katastrophe {
         }
     }
 
+    /** Aus welcher Richtung (waagerecht) ein Meteor mit dieser Startzeit kommt. */
+    public static Vec3d richtung(int start) {
+        return new Vec3d(Math.cos(start * 1.3 + 0.7), 0, Math.sin(start * 1.3 + 0.7));
+    }
+
+    /** Zeit zwischen Warnung und Eintritt des grossen Meteors. */
+    public static final int VORLAUF = 60;
     private final List<Flug> fluege = new ArrayList<>();
     private final Vec3d mitte;
     private int nachglut;
@@ -63,7 +70,9 @@ public class Meteor extends Katastrophe {
                 fluege.add(new Flug(z, 0.35f + random.nextFloat() * 0.35f, i * (40 + random.nextInt(60))));
             }
         } else {
-            fluege.add(new Flug(ziel, 0.85f + random.nextFloat() * 0.4f, 0));
+            // ein grosser Meteor: erst ist er ein heller, wachsender Punkt am Himmel, dann rast er herab
+            fluege.add(new Flug(ziel, 0.85f + random.nextFloat() * 0.4f, VORLAUF));
+            Fx.warnung(world, ziel, 300, Typ.METEOR.warnung, Typ.METEOR.rat);
         }
         voegelFliehen(ziel, 3);
     }
@@ -85,7 +94,7 @@ public class Meteor extends Katastrophe {
 
     private void fliegen(Flug f) {
         int t = alter - f.start;
-        int flugDauer = 120;
+        int flugDauer = 130;
         int x = MathHelper.floor(f.ziel.x), z = MathHelper.floor(f.ziel.z);
         if (!Fx.geladen(world, x, z)) {
             f.fertig = true;
@@ -94,8 +103,8 @@ public class Meteor extends Katastrophe {
         double bodenY = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
         Vec3d ziel = new Vec3d(f.ziel.x, bodenY, f.ziel.z);
         // Startpunkt hoch oben und seitlich (bleibt in Sichtweite)
-        Vec3d richtung = new Vec3d(Math.cos(f.start * 1.3 + 0.7), 0, Math.sin(f.start * 1.3 + 0.7));
-        Vec3d start = ziel.add(richtung.multiply(-115)).add(0, Math.min(300, world.getTopY() - 10) - bodenY, 0);
+        Vec3d richtung = richtung(f.start);
+        Vec3d start = ziel.add(richtung.multiply(-150)).add(0, Math.min(300, world.getTopY() - 10) - bodenY, 0);
         if (t == 0) {
             f.entity = ModEntities.METEOR.create(world);
             if (f.entity != null) {
@@ -103,9 +112,6 @@ public class Meteor extends Katastrophe {
                 f.entity.setGroesse(f.groesse);
                 f.entity.setVelocity(ziel.subtract(start).multiply(1.0 / flugDauer));
                 world.spawnEntity(f.entity);
-            }
-            if (f.groesse > 0.8f) {
-                Fx.warnung(world, ziel, 300, Typ.METEOR.warnung, Typ.METEOR.rat);
             }
         }
         if (f.entity != null) {

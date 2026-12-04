@@ -46,7 +46,6 @@ public class Hurrikan extends Katastrophe {
         this.z = ziel.z - dirZ * 260;
         this.dauer = 4400 + random.nextInt(800);
         wetter(WetterTyp.HURRIKAN, x, z, RADIUS).extra = AUGE;
-        world.setWeather(0, dauer + 1200, true, true);
         voegelFliehen(ziel, 6);
     }
 
@@ -77,7 +76,6 @@ public class Hurrikan extends Katastrophe {
             wetter.extra = AUGE;
             wetter.wind(dirX * 0.1, dirZ * 0.1);
         }
-        if (alter % 200 == 1) world.setWeather(0, 3000, true, true);
 
         for (ServerPlayerEntity spieler : world.getPlayers()) {
             double dx = spieler.getX() - x, dz = spieler.getZ() - z;

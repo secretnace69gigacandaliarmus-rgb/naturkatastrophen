@@ -4,6 +4,7 @@ import de.naturkatastrophen.KatastrophenManager;
 import de.naturkatastrophen.ModRegeln;
 import de.naturkatastrophen.Naturkatastrophen;
 import de.naturkatastrophen.katastrophe.Katastrophe;
+import de.naturkatastrophen.katastrophe.Meteor;
 import de.naturkatastrophen.katastrophe.Tornado;
 import de.naturkatastrophen.katastrophe.Typ;
 import de.naturkatastrophen.util.Fx;
@@ -42,7 +43,8 @@ public final class Demo {
 
     private static final List<RegistryKey<Biome>> OFFEN = List.of(BiomeKeys.PLAINS, BiomeKeys.SUNFLOWER_PLAINS);
     private static final List<RegistryKey<Biome>> BERGE = List.of(BiomeKeys.JAGGED_PEAKS, BiomeKeys.STONY_PEAKS,
-            BiomeKeys.FROZEN_PEAKS, BiomeKeys.SNOWY_SLOPES);
+            BiomeKeys.FROZEN_PEAKS, BiomeKeys.SNOWY_SLOPES, BiomeKeys.GROVE, BiomeKeys.WINDSWEPT_HILLS,
+            BiomeKeys.WINDSWEPT_GRAVELLY_HILLS);
     private static final List<RegistryKey<Biome>> KUESTENLAND = List.of(BiomeKeys.PLAINS, BiomeKeys.SUNFLOWER_PLAINS,
             BiomeKeys.BEACH, BiomeKeys.SNOWY_BEACH, BiomeKeys.SNOWY_PLAINS, BiomeKeys.DESERT, BiomeKeys.SAVANNA);
     private static final List<RegistryKey<Biome>> WUESTE = List.of(BiomeKeys.DESERT, BiomeKeys.BADLANDS);
@@ -234,7 +236,9 @@ public final class Demo {
                                 if (w.getBiome(p.offset(d, 30)).isIn(BiomeTags.IS_OCEAN)
                                         && w.getBiome(p.offset(d, 80)).isIn(BiomeTags.IS_OCEAN)
                                         && w.getBiome(p.offset(d, 140)).isIn(BiomeTags.IS_OCEAN)
-                                        && !w.getBiome(p.offset(d.getOpposite(), 40)).isIn(BiomeTags.IS_OCEAN)) {
+                                        && !w.getBiome(p.offset(d.getOpposite(), 40)).isIn(BiomeTags.IS_OCEAN)
+                                        && eines(KUESTENLAND).test(w.getBiome(p.offset(d.getOpposite(), 35)))
+                                        && eines(KUESTENLAND).test(w.getBiome(p.offset(d.getOpposite(), 30).offset(d.rotateYCounterclockwise(), 30)))) {
                                     gefunden = p;
                                     meer = d;
                                     break suche;
@@ -295,6 +299,10 @@ public final class Demo {
      * im Abstand abstand, hoehe ueber dem Gelaende, Blick auf zielHoehe ueber der Katastrophe.
      */
     private static void kamera(double abstand, double hoehe, double winkel, double zielHoehe) {
+        kamera(abstand, hoehe, winkel, zielHoehe, 100); // Chunks am neuen Kamerastandort fertig zeichnen lassen
+    }
+
+    private static void kamera(double abstand, double hoehe, double winkel, double zielHoehe, int wartezeit) {
         SCHRITTE.add((c, s, t) -> {
             if (t == 0) {
                 s.execute(() -> {
@@ -309,7 +317,7 @@ public final class Demo {
                     schauen(s, auge, new Vec3d(z.x, zy + zielHoehe, z.z));
                 });
             }
-            return t > 100; // Chunks am neuen Kamerastandort fertig zeichnen lassen
+            return t > wartezeit;
         });
     }
 
@@ -356,6 +364,17 @@ public final class Demo {
         });
     }
 
+    /** Kamera bleibt stehen und richtet sich auf die Katastrophe aus (z. B. den fliegenden Meteor). */
+    private static void blickAufZiel(double hoeher) {
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> {
+                ServerPlayerEntity p = spieler(s);
+                schauen(s, p.getPos(), ziel().add(0, hoeher, 0));
+            });
+            return t > 3;
+        });
+    }
+
     private static void schauen(MinecraftServer s, Vec3d auge, Vec3d blick) {
         Vec3d d = blick.subtract(auge);
         float yaw = (float) (Math.toDegrees(Math.atan2(-d.x, d.z)));
@@ -389,21 +408,23 @@ public final class Demo {
         if (imDorf) dorf("tornado_" + form);
         else anreise("tornado_" + form, OFFEN, 60);
         starten(Typ.TORNADO, form, -90f);
+        // grosse Formen aus groesserem Abstand zeigen
+        double f = form.equals("keil") ? 1.8 : form.equals("mehrfach") ? 1.4 : 1.0;
         foto("tornado_" + form + "_0_warnung", true);
         warte(120);
-        kamera(70, 8, 110, 24);
+        kamera(80 * f, 8, 110, 24 * f);
         foto("tornado_" + form + "_1_wolke");
         warte(240);
-        kamera(60, 6, 115, 22);
+        kamera(70 * f, 6, 115, 22 * f);
         foto("tornado_" + form + "_2_entstehung");
         warte(240);
-        kamera(55, 5, 125, 22);
+        kamera(65 * f, 5, 125, 22 * f);
         foto("tornado_" + form + "_3_reif");
         warte(120);
-        kamera(30, 4, 155, 16);
+        kamera(42 * f, 4, 155, 18 * f);
         foto("tornado_" + form + "_4_nah");
         warte(100);
-        kamera(110, 18, 80, 26);
+        kamera(120 * f, 18, 80, 28 * f);
         foto("tornado_" + form + "_5_weit");
     }
 
@@ -586,7 +607,7 @@ public final class Demo {
                     Vec3d aufsMeer = new Vec3d(meer.getOffsetX(), 0, meer.getOffsetZ());
                     Vec3d auge = Vec3d.ofCenter(basis).subtract(aufsMeer.multiply(30)).add(seite.multiply(28));
                     int boden = w.getTopY(Heightmap.Type.MOTION_BLOCKING, MathHelper.floor(auge.x), MathHelper.floor(auge.z));
-                    auge = new Vec3d(auge.x, freieHoehe(w, BlockPos.ofFloored(auge), Math.max(boden, basis.getY()) + 9), auge.z);
+                    auge = new Vec3d(auge.x, freieHoehe(w, BlockPos.ofFloored(auge), Math.max(boden, basis.getY()) + 14), auge.z);
                     Vec3d blick = Vec3d.ofCenter(basis).add(aufsMeer.multiply(35)).add(0, 4, 0);
                     schauen(s, auge, blick);
                 });
@@ -662,7 +683,7 @@ public final class Demo {
     }
 
     private static void bergsturz() {
-        anreise("bergsturz", eines(BERGE), 50, 6000, 300);
+        anreise("bergsturz", eines(BERGE), 24, 6000, 300);
         // tiefsten Punkt in der Naehe suchen, damit ein Hang darueber liegt
         SCHRITTE.add((c, s, t) -> {
             if (t == 0) s.execute(() -> {
@@ -685,15 +706,19 @@ public final class Demo {
             return t > 2;
         });
         starten(Typ.BERGSTURZ);
-        warte(40);
-        kamera(60, 18, 200, -10);
+        kamera(75, 22, 200, -6, 15);
         foto("bergsturz_1_abbruch");
-        warte(50);
+        warte(35);
+        kamera(75, 22, 200, -6, 3);
         foto("bergsturz_2");
-        warte(50);
+        warte(35);
+        kamera(75, 22, 200, -6, 3);
         foto("bergsturz_3");
-        warte(60);
+        warte(40);
+        kamera(75, 22, 200, -6, 3);
         foto("bergsturz_4");
+        warte(50);
+        foto("bergsturz_4b");
         warte(300);
         kamera(70, 25, 160, -15);
         foto("bergsturz_5_danach");
@@ -729,39 +754,61 @@ public final class Demo {
     private static void meteor() {
         anreise("meteor", eines(OFFEN), 60, 12800, 190);
         starten(Typ.METEOR);
-        standort(3, 0, Float.NaN);
-        foto("meteor_1_anflug", true);
-        warte(30);
-        standort(3, 0, Float.NaN);
-        foto("meteor_2_naeher");
-        warte(20);
-        standort(3, 0, Float.NaN);
-        foto("meteor_2b_kurz_davor");
-        warte(12);
-        standort(3, 0, -4);
-        foto("meteor_3_einschlag");
-        warte(35);
-        foto("meteor_4_pilz");
+        // Kamera seitlich der Flugbahn, damit man Feuerball und Schweif von der Seite sieht
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> {
+                ServerWorld w = s.getOverworld();
+                Vec3d mitte = ziel();
+                Vec3d r = Meteor.richtung(Meteor.VORLAUF);
+                Vec3d quer = new Vec3d(-r.z, 0, r.x);
+                Vec3d auge = mitte.add(quer.multiply(95));
+                BlockPos ap = BlockPos.ofFloored(auge);
+                auge = new Vec3d(auge.x, freieHoehe(w, ap, w.getTopY(Heightmap.Type.MOTION_BLOCKING, ap.getX(), ap.getZ()) + 14), auge.z);
+                schauen(s, auge, mitte.subtract(r.multiply(55)).add(0, 80, 0));
+            });
+            return t > 40;
+        });
+        foto("meteor_0_warnung", true);
         warte(40);
-        standort(3, 0, -12);
-        foto("meteor_4b_pilz");
-        warte(200);
+        blickAufZiel(0);
+        foto("meteor_1_anflug");
+        warte(35);
+        blickAufZiel(0);
+        foto("meteor_2_naeher");
+        warte(25);
+        blickAufZiel(0);
+        foto("meteor_3_kurz_davor");
+        warte(14);
+        blickAufZiel(8);
+        foto("meteor_4_einschlag");
+        warte(25);
+        foto("meteor_5_feuerball");
+        warte(50);
+        blickAufZiel(30);
+        foto("meteor_6_pilz");
+        warte(150);
         kamera(30, 22, 210, -5);
-        foto("meteor_5_krater");
+        foto("meteor_7_krater");
         // Meteoritenschauer bei Nacht
         SCHRITTE.add((c, s, t) -> {
-            if (t == 0) s.execute(() -> s.getOverworld().setTimeOfDay(18000));
+            if (t == 0) s.execute(() -> {
+                KatastrophenManager.stoppeAlle();
+                s.getOverworld().setTimeOfDay(18000);
+            });
             return t > 5;
         });
         starten(Typ.METEOR, "schauer", 0f);
         warte(30);
-        standort(6, 0, Float.NaN);
-        foto("meteor_6_schauer");
-        warte(40);
-        standort(6, 0, Float.NaN);
-        foto("meteor_7_schauer");
-        warte(160);
+        standort(8, 0, Float.NaN);
+        foto("meteor_8_schauer");
+        warte(45);
+        standort(8, 0, Float.NaN);
+        foto("meteor_9_schauer");
+        warte(60);
+        standort(8, 0, Float.NaN);
+        foto("meteor_10_schauer");
+        warte(200);
         standort(30, 0, 30);
-        foto("meteor_8_felder");
+        foto("meteor_11_felder");
     }
 }

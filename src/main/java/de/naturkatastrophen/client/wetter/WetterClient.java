@@ -313,7 +313,7 @@ public final class WetterClient {
     public static float[] nebelFarbe(float r, float g, float b) {
         if (himmel < 0.003f) return null;
         float h = helligkeit(r, g, b);
-        float k = Math.max(himmel * 0.85f, nebel * 0.95f);
+        float k = Math.max(himmel * 0.85f, Math.min(1f, nebel * 1.6f) * 0.97f);
         return new float[]{MathHelper.lerp(k, r, nebelFarbe[0] * h), MathHelper.lerp(k, g, nebelFarbe[1] * h),
                 MathHelper.lerp(k, b, nebelFarbe[2] * h)};
     }
@@ -372,7 +372,13 @@ public final class WetterClient {
      * Minecraft faerbt das Himmelslicht blau, wenn der Himmel dunkel wird (Mondlicht). Bei Unwettern soll das Licht
      * grau bleiben: der Blauanteil wird an Rot/Gruen angeglichen.
      */
+    private static boolean lichtGemeldet;
+
     public static float lichtBlau(float rg, float b) {
+        if (!lichtGemeldet) {
+            lichtGemeldet = true;
+            de.naturkatastrophen.Naturkatastrophen.LOGGER.info("Wetterlicht aktiv");
+        }
         return MathHelper.lerp(MathHelper.clamp(dunkel * 2.2f, 0f, 1f), b, Math.min(1f, rg * 1.05f));
     }
 

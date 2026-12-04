@@ -81,7 +81,6 @@ public class Tornado extends Katastrophe {
         WetterTyp wt = form == TornadoEntity.FEUER ? WetterTyp.RAUCH
                 : form == TornadoEntity.WASSERHOSE ? WetterTyp.GEWITTER : WetterTyp.SUPERZELLE;
         wetter(wt, x, z, form == TornadoEntity.FEUER ? 110 : 190);
-        if (form != TornadoEntity.FEUER && !world.isRaining()) world.setWeather(0, dauer + 1200, true, true);
         voegelFliehen(new Vec3d(x, y, z), 4);
     }
 
