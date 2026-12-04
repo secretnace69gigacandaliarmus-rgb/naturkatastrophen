@@ -188,7 +188,7 @@ public final class Demo {
                     schauen(s, auge, ziel.add(0, zielHoehe, 0));
                 });
             }
-            return t > 50; // Chunks am neuen Kamerastandort fertig zeichnen lassen
+            return t > 100; // Chunks am neuen Kamerastandort fertig zeichnen lassen
         });
     }
 

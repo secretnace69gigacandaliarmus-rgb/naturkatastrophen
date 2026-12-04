@@ -1,66 +1,74 @@
 # Naturkatastrophen-Mod (Fabric, Minecraft 1.20.1)
 
-Tornados, Tsunamis, Erdbeben und Vulkane. Die Mod läuft komplett auf dem Server:
-Auf einem Server müssen Mitspieler sie **nicht** installieren.
+Realistische Tornados, Tsunamis, Erdbeben und Vulkane, mit eigenen Texturen, Blöcken, Partikeln,
+Modellen und Sounds.
 
-## 1. Mod bauen (einmalig)
+**Wichtig:** Die Mod muss bei dir im Spiel (Client) installiert sein. Spielst du auf einem Server,
+brauchen ihn der Server und alle Mitspieler.
 
-Du brauchst **Java 17** (oder neuer), z. B. von https://adoptium.net (Temurin 17 oder 21).
-
-1. ZIP entpacken.
-2. Im entpackten Ordner ein Terminal öffnen
-   (Windows: im Explorer in die Adresszeile `cmd` tippen und Enter drücken).
-3. Bauen:
-   - Windows: `gradlew build`
-   - Mac/Linux: `./gradlew build`
-4. Der erste Durchlauf dauert einige Minuten, weil Minecraft und Fabric heruntergeladen werden.
-5. Fertig. Die Mod liegt in `build/libs/naturkatastrophen-1.0.0.jar`
-   (nicht die Datei mit `-sources` im Namen).
-
-## 2. Installieren
+## Installieren
 
 1. Fabric Loader für 1.20.1 installieren: https://fabricmc.net/use/installer/
 2. **Fabric API** für 1.20.1 herunterladen (Modrinth oder CurseForge).
-3. Beide `.jar`-Dateien (Fabric API und naturkatastrophen) in den Ordner `.minecraft/mods` legen.
+3. Fabric API und `naturkatastrophen-….jar` in den Ordner `.minecraft/mods` legen.
 4. Minecraft mit dem Fabric-Profil starten.
 
-## 3. Befehle (Cheats bzw. OP nötig)
+Die fertige Mod-Datei findest du immer unter **Releases** auf der GitHub-Seite dieses Projekts.
+
+## Befehle (Cheats bzw. OP nötig)
 
 | Befehl | Wirkung |
 |---|---|
-| `/katastrophe tornado` | Tornado ca. 28 Blöcke vor dir, zieht in deine Richtung |
+| `/katastrophe tornado` | Tornado bildet sich ca. 45 Blöcke vor dir und zieht auf dich zu |
 | `/katastrophe tsunami` | Welle rollt vom Meer heran (ohne Meer in der Nähe: von vorne auf dich zu) |
-| `/katastrophe erdbeben` | Erdbeben an deiner Position |
-| `/katastrophe vulkan` | Vulkan wächst ca. 36 Blöcke vor dir aus dem Boden und bricht aus |
+| `/katastrophe erdbeben` | Erdbeben mit Epizentrum an deiner Position |
+| `/katastrophe vulkan` | Vulkan wächst ca. 95 Blöcke vor dir aus dem Boden und bricht aus |
 | `/katastrophe stopp` | Alle laufenden Katastrophen sofort beenden |
 | `/katastrophe liste` | Zeigt laufende Katastrophen |
 
-## 4. Einstellungen (Spielregeln)
+## Einstellungen (Spielregeln)
 
 | Regel | Standard | Bedeutung |
 |---|---|---|
 | `/gamerule katastrophenAktiv true/false` | true | Zufällige Katastrophen an/aus |
 | `/gamerule katastrophenIntervall <Minuten>` | 20 | Durchschnittlicher Abstand zwischen zufälligen Katastrophen |
-| `/gamerule katastrophenZerstoerung true/false` | true | Dürfen Blöcke zerstört/verändert werden? |
-
-Bei `katastrophenZerstoerung false` gibt es nur Effekte, Wackeln, Wind und Schaden,
-die Welt bleibt aber unverändert. Der Vulkan erscheint dann nur als Ausbruch aus dem Boden.
+| `/gamerule katastrophenZerstoerung true/false` | true | Dürfen Blöcke zerstört oder verändert werden? |
 
 ## Was passiert genau?
 
-- **Tornado**: Wolkentrichter, saugt Spieler, Tiere und Gegenstände an, wirbelt sie hoch
-  und reißt Gras, Erde, Laub, Glas usw. aus dem Boden. Dauer 45 bis 75 Sekunden.
-- **Tsunami**: Eine 9 bis 13 Blöcke hohe Wasserwand rollt aufs Land, reißt alles mit und spült
-  Pflanzen, Fackeln und Glas weg. Das Wasser verschwindet hinter der Welle wieder.
-- **Erdbeben**: Boden wackelt, Übelkeits-Effekt, Risse öffnen sich (teils mit Magma am Grund),
-  Glas zerspringt, Stein bekommt Risse, Blöcke springen hoch.
-- **Vulkan**: Berg aus Basalt, Schwarzstein und Magma mit Lavakrater. Nach dem Grollen kommt
-  der Ausbruch mit Rauchsäule, Asche, Lavabomben (Feuer!) und Lavaströmen. Der Vulkan bleibt stehen.
+**Tornado.** Unwetter mit Regen und Blitzen. Ein 3D-Wolkentrichter senkt sich aus der Wolkenbasis,
+dreht sich, schwankt und trägt unten eine Staubwalze. Der Wind folgt einem echten Wirbelmodell:
+innen schnell, außen langsamer, am Boden nach innen, im Trichter nach oben. Er zerfetzt Laub
+und Pflanzen, reißt Blöcke heraus und hinterlässt eine Schneise aus aufgerissenem Boden.
 
-Zufällige Katastrophen gibt es nur in der Oberwelt. Tsunamis kommen zufällig nur,
-wenn ein Ozean in der Nähe ist.
+**Tsunami.** Auf offener See flach, vor der Küste baut sich eine steile Wasserwand mit
+brechendem Schaumkamm und Gischt auf. Sie reißt alles mit und spült Pflanzen, Fackeln und Glas
+weg. Danach fließt das Wasser vollständig wieder ab.
 
-## Code anpassen
+**Erdbeben.** Erst Vorbeben, dann der Hauptstoß, danach Nachbeben. Die Kamera wackelt, dazu ein
+tiefes Grollen. Entlang einer Verwerfung reißt der Boden auf, und eine Seite wird angehoben.
+Glas zerspringt, Mauerwerk bekommt Risse, und lose Blöcke und Höhlendecken stürzen ein.
 
-Die Werte (Größe, Dauer, Stärke) stehen oben in den Klassen unter
-`src/main/java/de/naturkatastrophen/katastrophe/`. Danach einfach neu bauen.
+**Vulkan.** Ein breiter Schichtvulkan mit Erosionsrinnen, alten Lavaströmen und Lavasee
+schiebt sich aus dem Boden. Nach dem Grollen bricht er explosiv aus:
+- Aschesäule, die sich oben schirmförmig ausbreitet
+- vulkanische Blitze und eine Lavafontäne
+- glühende Lavabomben, die Feuer legen
+- Glutlawinen, die den Hang hinunterrasen
+- Ascheregen, der die Umgebung grau bedeckt
+- Lavaflüsse, die die Flanken hinunterlaufen
+
+Danach erstarrt die Lava zu glühendem Lavagestein, das langsam abkühlt. Der Berg bleibt stehen.
+
+## Neue Blöcke (Kreativ-Inventar → Natur)
+
+Vulkangestein, Lavagestein, Glühendes Lavagestein (leuchtet, ist heiß, kühlt ab), Bimsstein,
+Vulkanasche (Schichten wie Schnee) und Vulkanasche-Block.
+
+## Selbst bauen / anpassen
+
+- Bauen: `gradlew build` (Java 17), Ergebnis in `build/libs/`
+- Texturen neu erzeugen: `python3 tools/texturen.py`
+- Sounds neu erzeugen: `python3 tools/sounds.py` (braucht ffmpeg)
+- Modelle, Sprachdateien usw.: `python3 tools/ressourcen.py`
+- Größe, Dauer und Stärke stehen oben in den Klassen unter `src/main/java/de/naturkatastrophen/katastrophe/`.

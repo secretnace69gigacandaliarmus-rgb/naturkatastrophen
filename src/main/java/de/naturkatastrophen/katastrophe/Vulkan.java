@@ -326,7 +326,7 @@ public class Vulkan extends Katastrophe {
         }
         if (bauen && t >= naechsterStrom) {
             lavastrom();
-            naechsterStrom = t + 10 + random.nextInt(6);
+            naechsterStrom = t + 18 + random.nextInt(10);
         }
         if (t >= naechsteLawine) {
             lawineStarten();
@@ -390,21 +390,37 @@ public class Vulkan extends Katastrophe {
         world.spawnEntity(blitz);
     }
 
-    /** Lavafluesse: in jeder Ueberlaufrinne wandert die Lavafront stetig den Hang hinab. */
+    /**
+     * Lavafluesse: in der Ueberlaufrinne wandert die Lavafront stetig den Hang hinab und sucht sich
+     * dabei die tiefste Stelle (wie ein echter Lavastrom in einer Rinne).
+     */
     private void lavastrom() {
         for (int i = 0; i < lavaRichtungen.size(); i++) {
+            if (i > 0 && random.nextBoolean()) continue; // der zweite Strom ist schwaecher
             double d = kraterRadius + 1.5 + lavaFront[i];
-            if (d > radius * 0.85) continue;
-            lavaFront[i] += 2.0 + random.nextDouble();
-            double w = lavaRichtungen.get(i) + Math.sin(d * 0.15 + i * 2) * 0.07;
-            int x = MathHelper.floor(kx() + Math.cos(w) * d), z = MathHelper.floor(kz() + Math.sin(w) * d);
-            if (!Fx.geladen(world, x, z)) continue;
-            BlockPos p = new BlockPos(x, world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z), z);
+            if (d > radius * 0.8) continue;
+            lavaFront[i] += 3.0 + random.nextDouble();
+            double w = lavaRichtungen.get(i) + Math.sin(d * 0.15 + i * 2) * 0.06;
+            int bx = MathHelper.floor(kx() + Math.cos(w) * d), bz = MathHelper.floor(kz() + Math.sin(w) * d);
+            // tiefste Stelle quer zur Fliessrichtung suchen
+            int bestX = bx, bestZ = bz, bestY = Integer.MAX_VALUE;
+            for (int o = -2; o <= 2; o++) {
+                int x = bx + (int) Math.round(-Math.sin(w) * o), z = bz + (int) Math.round(Math.cos(w) * o);
+                if (!Fx.geladen(world, x, z)) continue;
+                int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
+                if (y < bestY) {
+                    bestY = y;
+                    bestX = x;
+                    bestZ = z;
+                }
+            }
+            if (bestY == Integer.MAX_VALUE) continue;
+            BlockPos p = new BlockPos(bestX, bestY, bestZ);
             if (world.isAir(p)) {
                 world.setBlockState(p, Blocks.LAVA.getDefaultState());
                 lavastroeme++;
                 if (random.nextInt(3) == 0) {
-                    Fx.partikelGenau(world, ModPartikel.DAMPF, x + 0.5, p.getY() + 1, z + 0.5, 0, 0.08, 0);
+                    Fx.partikelGenau(world, ModPartikel.DAMPF, bestX + 0.5, bestY + 1, bestZ + 0.5, 0, 0.08, 0);
                 }
             }
         }

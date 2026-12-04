@@ -122,14 +122,14 @@ def lavagestein_gluehend(frames=8):
     for f in range(frames):
         puls = 0.72 + 0.28 * np.sin(f / frames * np.pi * 2 + phase)
         farbe = rgb((58, 44, 40), (22, 18, 18), quantisieren(_lava_kruste, 6))
-        glut = smoothstep(1.05, 0.1, _lava_kante) ** 1.4 * puls
+        glut = smoothstep(0.75, 0.05, _lava_kante) ** 1.8 * puls
         heiss = np.array([255, 236, 140]) / 255
         warm = np.array([245, 120, 24]) / 255
         rot = np.array([150, 32, 10]) / 255
         g = glut[..., None]
         lava = np.where(g > 0.6, warm + (heiss - warm) * ((g - 0.6) / 0.4),
                         rot + (warm - rot) * (g / 0.6))
-        farbe = np.where(g > 0.12, lava, farbe)
+        farbe = np.where(g > 0.18, lava, farbe)
         bilder.append(mit_alpha(farbe))
     return np.concatenate(bilder, axis=0)
 

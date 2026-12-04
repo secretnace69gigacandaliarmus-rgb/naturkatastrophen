@@ -94,7 +94,7 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
         float u = w / ZWEI_PI * uWdh - zeit * drehTempo * (1f + (1f - t) * 1.8f);
         float v = t * 2.5f - zeit * 0.006f;
 
-        float a = alpha * MathHelper.clamp((t - unten) / 0.08f, 0f, 1f) * (1f - 0.55f * smooth(0.82f, 1f, t));
+        float a = alpha * MathHelper.clamp((t - unten) / 0.08f, 0f, 1f) * (1f - smooth(0.72f, 1f, t));
         // unten vom Staub braeunlich, oben grau
         float braun = 1f - smooth(0.02f, 0.2f, t);
         float rr = hell * (1f + 0.15f * braun), gg = hell * (1f + 0.04f * braun), bb = hell * (1.04f - 0.12f * braun);
@@ -157,7 +157,7 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
         float x = ox + MathHelper.cos(w) * r;
         float z = oz + MathHelper.sin(w) * r;
         // Wall Cloud: in der Mitte abgesenkt, aussen flach
-        float y = TornadoEntity.HOEHE + 3f - 5f * (1f - rel) * (1f - rel) * s;
+        float y = TornadoEntity.HOEHE + 2f - 9f * (1f - rel) * (1f - rel) * s;
         float dreh = zeit * 0.004f;
         float u = (MathHelper.cos(w + dreh) * r) / 40f;
         float v = (MathHelper.sin(w + dreh) * r) / 40f;

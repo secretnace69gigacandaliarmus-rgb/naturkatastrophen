@@ -6,7 +6,9 @@ import de.naturkatastrophen.registry.ModSounds;
 import de.naturkatastrophen.util.Fx;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -62,6 +64,8 @@ public class Tsunami extends Katastrophe {
     private final Map<Long, Spalte> spalten = new HashMap<>();
     private double front = START;
     private int aufgeraeumt = START - 3;
+    /** Jede Position, an die die Welle je Wasser gesetzt hat (fuer die Schlussreinigung). */
+    private final Set<Long> alleGesetzt = new HashSet<>();
 
     public Tsunami(ServerWorld world, BlockPos zentrum, Direction laufrichtung, int pegel) {
         super(world);
@@ -117,7 +121,7 @@ public class Tsunami extends Katastrophe {
         while (aufgeraeumt < minHinten - 3) aufraeumen(++aufgeraeumt);
 
         if (!nochAktiv && spalten.isEmpty()) {
-            while (aufgeraeumt < ENDE + 4) aufraeumen(++aufgeraeumt);
+            schlussreinigung();
             super.stoppen();
             return;
         }
@@ -161,12 +165,11 @@ public class Tsunami extends Katastrophe {
         for (int y = sp.oben; y < ziel; y++) {
             BlockPos p = new BlockPos(sp.x, y, sp.z);
             BlockState st = world.getBlockState(p);
-            if (!st.isAir()) {
-                if (zerstoeren && wegspuelbar(p, st)) world.breakBlock(p, false);
-                else continue;
-            }
+            if (!st.isAir() && !(zerstoeren && wegspuelbar(p, st))) continue;
+            // ohne Nachbar-Updates ueberfluten, sonst fliesst Wasser los und bildet neue Quellen
             world.setBlockState(p, wasser, FLAGS_SETZEN);
             sp.wasser.add(p);
+            alleGesetzt.add(p.asLong());
         }
         sp.oben = ziel;
     }
@@ -181,6 +184,18 @@ public class Tsunami extends Katastrophe {
             sp.wasser.remove(i);
         }
         sp.oben = ziel;
+    }
+
+    private void schlussreinigung() {
+        while (aufgeraeumt < ENDE + 4) aufraeumen(++aufgeraeumt);
+        BlockPos.Mutable p = new BlockPos.Mutable();
+        for (long l : alleGesetzt) {
+            p.set(l);
+            if (Fx.geladen(world, p.getX(), p.getZ()) && world.getBlockState(p).isOf(Blocks.WATER)) {
+                world.setBlockState(p, Blocks.AIR.getDefaultState(), FLAGS_ENTFERNEN);
+            }
+        }
+        alleGesetzt.clear();
     }
 
     /** Entfernt fliessendes Wasser (keine Quellen) in einer Querreihe hinter der Welle. */
@@ -279,7 +294,7 @@ public class Tsunami extends Katastrophe {
     public void stoppen() {
         for (Spalte sp : spalten.values()) senken(sp, pegel - 4);
         spalten.clear();
-        while (aufgeraeumt < ENDE + 4) aufraeumen(++aufgeraeumt);
+        schlussreinigung();
         super.stoppen();
     }
 
