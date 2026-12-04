@@ -54,8 +54,8 @@ public final class KameraWackeln {
 
         float zufallA = spieler.getRandom().nextFloat() - 0.5f;
         float zufallB = spieler.getRandom().nextFloat() - 0.5f;
-        float yaw = aktuell * (float) (Math.sin(zeit * 1.9) * 0.55 + Math.sin(zeit * 3.7 + 1.3) * 0.3 + zufallA * 0.6) * 2.4f;
-        float pitch = aktuell * (float) (Math.sin(zeit * 2.3 + 0.7) * 0.5 + Math.sin(zeit * 4.1) * 0.3 + zufallB * 0.5) * 1.8f;
+        float yaw = aktuell * (float) (Math.sin(zeit * 1.9) * 0.55 + Math.sin(zeit * 3.7 + 1.3) * 0.3 + zufallA * 0.6) * 3.4f;
+        float pitch = aktuell * (float) (Math.sin(zeit * 2.3 + 0.7) * 0.5 + Math.sin(zeit * 4.1) * 0.3 + zufallB * 0.5) * 2.6f;
         spieler.setYaw(spieler.getYaw() - altYaw + yaw);
         spieler.setPitch(MathHelper.clamp(spieler.getPitch() - altPitch + pitch, -90f, 90f));
         altYaw = yaw;

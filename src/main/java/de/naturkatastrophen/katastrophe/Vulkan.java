@@ -7,6 +7,7 @@ import de.naturkatastrophen.registry.ModNetz;
 import de.naturkatastrophen.registry.ModPartikel;
 import de.naturkatastrophen.registry.ModSounds;
 import de.naturkatastrophen.util.Fx;
+import de.naturkatastrophen.wetter.WetterTyp;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -30,6 +31,8 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
+import net.minecraft.server.world.ChunkTicketType;
+import net.minecraft.util.math.ChunkPos;
 
 /**
  * Schichtvulkan: Ein unregelmaessiger Kegel mit Erosionsrinnen, alten Lavastroemen und Lavasee
@@ -74,13 +77,15 @@ public class Vulkan extends Katastrophe {
     private final double[] lavaFront = new double[2];
     private int[][] obenKarte = new int[0][0];
     private int kartenRadius;
+    private final List<ChunkPos> tickets = new ArrayList<>();
+    private boolean geplant;
 
     public Vulkan(ServerWorld world, BlockPos basis) {
         super(world);
         this.basis = basis;
         // breiter Schichtvulkan: Fuss etwa dreimal so breit wie hoch
-        this.radius = 42 + random.nextInt(9);
-        this.hoehe = 30 + random.nextInt(9);
+        this.radius = 54 + random.nextInt(12);
+        this.hoehe = 42 + random.nextInt(13);
         this.kraterRadius = 5 + random.nextInt(2);
         this.samen = random.nextLong();
         this.kraterBoden = basis.getY() + hoehe - 5;
@@ -93,7 +98,13 @@ public class Vulkan extends Katastrophe {
         for (int i = 0; i < 3; i++) rinnenPhasen[i] = random.nextDouble() * Math.PI * 2;
 
         if (bauen) {
-            planeBau();
+            // Gebiet geladen halten, damit der ganze Berg entstehen kann
+            int cr = (int) Math.ceil(radius * 1.25 / 16.0) + 1;
+            for (int cx = -cr; cx <= cr; cx++) for (int cz = -cr; cz <= cr; cz++) {
+                ChunkPos cp = new ChunkPos((basis.getX() >> 4) + cx, (basis.getZ() >> 4) + cz);
+                world.getChunkManager().addTicket(ChunkTicketType.FORCED, cp, 0, cp);
+                tickets.add(cp);
+            }
             planeLavaRichtungen();
             phase = Phase.AUFBAU;
         } else {
@@ -228,6 +239,8 @@ public class Vulkan extends Katastrophe {
     @Override
     protected void tickIntern() {
         lawinenBewegen();
+        if (alter == 1) voegelFliehen(krater(), 5);
+        if (alter % 100 == 0) tiereFliehen(krater(), radius * 3);
         int t = alter - phasenStart;
         switch (phase) {
             case AUFBAU -> aufbauen();
@@ -243,7 +256,14 @@ public class Vulkan extends Katastrophe {
     }
 
     private void aufbauen() {
-        for (int i = 0; i < 260 && bauIndex < bauListe.size(); i++) {
+        if (!geplant) {
+            boolean alle = true;
+            for (ChunkPos cp : tickets) if (!world.getChunkManager().isChunkLoaded(cp.x, cp.z)) alle = false;
+            if (!alle && alter < 240) return;
+            planeBau();
+            geplant = true;
+        }
+        for (int i = 0; i < 520 && bauIndex < bauListe.size(); i++) {
             BlockPos p = bauListe.get(bauIndex++);
             BlockState alt = world.getBlockState(p);
             if (world.getBlockEntity(p) != null || alt.getHardness(world, p) < 0) continue;
@@ -306,11 +326,11 @@ public class Vulkan extends Katastrophe {
         double kx = kx(), ky = ky(), kz = kz();
 
         // Aschesaeule: steigt hoch auf und breitet sich oben schirmfoermig aus
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 7; i++) {
             Fx.partikelGenau(world, ModPartikel.ASCHEWOLKE,
                     kx + random.nextGaussian() * kraterRadius * 0.4, ky + 1 + random.nextDouble() * 2,
                     kz + random.nextGaussian() * kraterRadius * 0.4,
-                    random.nextGaussian() * 0.05, 0.55 + random.nextDouble() * 0.4, random.nextGaussian() * 0.05);
+                    random.nextGaussian() * 0.05, 0.85 + random.nextDouble() * 0.6, random.nextGaussian() * 0.05);
         }
         // Lavafontaene
         for (int i = 0; i < 6; i++) {
@@ -337,6 +357,13 @@ public class Vulkan extends Katastrophe {
         if (t % 2 == 0) Fx.wackeln(world, krater(), radius * 5, 0.18f, ModNetz.ART_SONSTIGES);
         if (t % 140 == 0) Fx.ton(world, kx, ky, kz, ModSounds.VULKAN_GROLLEN, 12f, 0.9f);
 
+        // Aschewolke verdunkelt den Himmel weit und breit
+        wetter(WetterTyp.ASCHE, kx, kz, radius * 5f);
+        if (wetter != null) {
+            wetter.setzen(kx + 25, kz, MathHelper.clamp(t / 300f, 0f, 1f));
+            wetter.wind(0.12, 0);
+        }
+        if (t == 0) Fx.warnung(world, krater(), 400, Typ.VULKAN.warnung, Typ.VULKAN.rat);
         if (t > ausbruchDauer) naechstePhase(Phase.ABKUEHLEN);
     }
 
@@ -351,7 +378,7 @@ public class Vulkan extends Katastrophe {
                     Math.cos(w) * v, 0.25 + random.nextDouble() * 0.45, Math.sin(w) * v);
         }
         Fx.partikel(world, ModPartikel.GLUT, kx, ky + 1, kz, erster ? 120 : 60, 1.5, 0.5, 1.5, 0.6);
-        bomben(erster ? 18 : 6 + random.nextInt(8), erster ? 1.2 : 1.0);
+        bomben(erster ? 30 : 10 + random.nextInt(10), erster ? 1.35 : 1.1);
         Fx.wackeln(world, krater(), radius * 6, erster ? 1.0f : 0.75f, ModNetz.ART_SONSTIGES);
 
         // Druckwelle
@@ -494,7 +521,7 @@ public class Vulkan extends Katastrophe {
     // ---------------- Asche ----------------
 
     private void ascheRegen() {
-        double maxR = radius * 2.2;
+        double maxR = radius * 2.6;
         for (int i = 0; i < 28; i++) {
             double d = kraterRadius + maxR * Math.pow(random.nextDouble(), 1.3);
             double w = random.nextDouble() * Math.PI * 2;
@@ -539,6 +566,7 @@ public class Vulkan extends Katastrophe {
     // ---------------- Abkuehlen ----------------
 
     private void abkuehlen(int t) {
+        if (wetter != null) wetter.staerke = Math.max(0f, 1f - t / 500f);
         if (t < 300 && random.nextInt(1 + t / 30) == 0) {
             Fx.partikelGenau(world, ModPartikel.ASCHEWOLKE, kx() + random.nextGaussian() * 2, ky() + 1,
                     kz() + random.nextGaussian() * 2, 0, 0.3 + random.nextDouble() * 0.2, 0);
@@ -576,6 +604,13 @@ public class Vulkan extends Katastrophe {
                 }
             }
         }
+    }
+
+    @Override
+    public void stoppen() {
+        for (ChunkPos cp : tickets) world.getChunkManager().removeTicket(ChunkTicketType.FORCED, cp, 0, cp);
+        tickets.clear();
+        super.stoppen();
     }
 
     @Override

@@ -37,8 +37,8 @@ public class WirbelPartikel extends SpriteBillboardParticle {
         this.alpha = 0;
         this.folgtTrichter = folgtTrichter;
         float s = tornado.getStaerke(1f);
-        float t = (float) (hoehe / TornadoEntity.HOEHE);
-        this.radiusFaktor = (float) (radius / Math.max(0.5, TornadoEntity.trichterRadius(t, s)));
+        float t = (float) (hoehe / TornadoEntity.hoehe(tornado.getForm()));
+        this.radiusFaktor = (float) (radius / Math.max(0.5, tornado.radius(t)));
         float hell = 0.9f + random.nextFloat() * 0.2f;
         setColor(Math.min(1, r * hell), Math.min(1, g * hell), Math.min(1, b * hell));
         this.collidesWithWorld = false;
@@ -52,9 +52,10 @@ public class WirbelPartikel extends SpriteBillboardParticle {
 
     private void position() {
         float zeit = tornado.age;
-        float t = (float) MathHelper.clamp(hoehe / TornadoEntity.HOEHE, 0, 1);
-        double cx = tornado.getX() + TornadoEntity.versatzX(t, zeit);
-        double cz = tornado.getZ() + TornadoEntity.versatzZ(t, zeit);
+        int form = tornado.getForm();
+        float t = (float) MathHelper.clamp(hoehe / TornadoEntity.hoehe(form), 0, 1);
+        double cx = tornado.getX() + TornadoEntity.versatzX(t, zeit, form);
+        double cz = tornado.getZ() + TornadoEntity.versatzZ(t, zeit, form);
         this.x = cx + Math.cos(winkel) * radius;
         this.y = tornado.getY() + hoehe;
         this.z = cz + Math.sin(winkel) * radius;
@@ -71,8 +72,8 @@ public class WirbelPartikel extends SpriteBillboardParticle {
             return;
         }
         float s = tornado.getStaerke(1f);
-        float t = (float) MathHelper.clamp(hoehe / TornadoEntity.HOEHE, 0, 1);
-        double kern = TornadoEntity.trichterRadius(t, s);
+        float t = (float) MathHelper.clamp(hoehe / TornadoEntity.hoehe(tornado.getForm()), 0, 1);
+        double kern = tornado.radius(t);
         if (folgtTrichter) {
             radius += (kern * radiusFaktor - radius) * 0.2;
         } else if (hoehe < 6) {

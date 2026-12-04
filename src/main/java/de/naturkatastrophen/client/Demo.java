@@ -5,13 +5,17 @@ import de.naturkatastrophen.ModRegeln;
 import de.naturkatastrophen.Naturkatastrophen;
 import de.naturkatastrophen.katastrophe.Katastrophe;
 import de.naturkatastrophen.katastrophe.Typ;
+import de.naturkatastrophen.util.Fx;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.ScreenshotRecorder;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BiomeTags;
+import net.minecraft.registry.tag.StructureTags;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -36,7 +40,10 @@ public final class Demo {
     }
 
     private static final List<RegistryKey<Biome>> OFFEN = List.of(BiomeKeys.PLAINS, BiomeKeys.SUNFLOWER_PLAINS,
-            BiomeKeys.SAVANNA, BiomeKeys.MEADOW, BiomeKeys.DESERT, BiomeKeys.SNOWY_PLAINS);
+            BiomeKeys.SAVANNA, BiomeKeys.MEADOW);
+    private static final List<RegistryKey<Biome>> WUESTE = List.of(BiomeKeys.DESERT, BiomeKeys.BADLANDS);
+    private static final List<RegistryKey<Biome>> KALT = List.of(BiomeKeys.SNOWY_PLAINS, BiomeKeys.SNOWY_TAIGA,
+            BiomeKeys.ICE_SPIKES, BiomeKeys.GROVE, BiomeKeys.SNOWY_SLOPES);
 
     private static final List<Schritt> SCHRITTE = new ArrayList<>();
     private static int index;
@@ -45,7 +52,9 @@ public final class Demo {
 
     private static BlockPos basis = BlockPos.ORIGIN;
     private static Vec3d letztesZiel = Vec3d.ZERO;
+    private static Typ letzterTyp = Typ.TORNADO;
     private static Direction meer = Direction.EAST;
+    private static int versatz;
 
     private Demo() {}
 
@@ -54,11 +63,27 @@ public final class Demo {
         if (wunsch == null) return;
         Naturkatastrophen.LOGGER.info("DEMO aktiviert: {}", wunsch);
         for (String s : wunsch.split(",")) {
+            versatz += 700;
             switch (s.trim()) {
-                case "tornado" -> tornado();
-                case "vulkan" -> vulkan();
-                case "erdbeben" -> erdbeben();
+                case "tornado" -> tornado("kegel", false);
+                case "keil" -> tornado("keil", true);
+                case "seil" -> tornado("seil", false);
+                case "mehrfach" -> tornado("mehrfach", false);
+                case "wasserhose" -> wasserhose();
+                case "feuerwirbel" -> feuerwirbel();
+                case "hurrikan" -> hurrikan();
+                case "superzelle" -> superzelle();
+                case "hagelsturm" -> hagelsturm();
+                case "schneesturm" -> schneesturm();
+                case "sandsturm" -> sandsturm();
+                case "waldbrand" -> waldbrand();
                 case "tsunami" -> tsunami();
+                case "sturzflut" -> sturzflut();
+                case "erdbeben" -> erdbeben();
+                case "erdfall" -> erdfall();
+                case "bergsturz" -> bergsturz();
+                case "vulkan" -> vulkan();
+                case "meteor" -> meteor();
                 default -> { }
             }
         }
@@ -79,7 +104,6 @@ public final class Demo {
             return;
         }
         if (index >= SCHRITTE.size()) return;
-        client.options.hudHidden = true;
         if (SCHRITTE.get(index).tick(client, server, schrittZeit++)) {
             index++;
             schrittZeit = 0;
@@ -101,66 +125,145 @@ public final class Demo {
         return server.getPlayerManager().getPlayerList().get(0);
     }
 
-    private static boolean offen(ServerWorld w, BlockPos p) {
-        for (RegistryKey<Biome> key : OFFEN) {
-            if (w.getBiome(p).matchesKey(key)) return true;
-        }
-        return false;
+    private static Predicate<RegistryEntry<Biome>> eines(List<RegistryKey<Biome>> keys) {
+        return b -> {
+            for (RegistryKey<Biome> k : keys) if (b.matchesKey(k)) return true;
+            return false;
+        };
     }
 
-    /** Sucht offenes Gelaende (Ebene, Savanne, Wueste ...) und fliegt hoch darueber, damit es laedt. */
-    private static void anreise(int dx, int dz) {
+    private static void neueSzene(ServerWorld w, long uhrzeit) {
+        KatastrophenManager.stoppeAlle();
+        w.setTimeOfDay(uhrzeit);
+        w.setWeather(24000, 0, false, false);
+    }
+
+    /** Sucht Gelaende, auf das {@code passt} in einem Umkreis von {@code umkreis} zutrifft, und fliegt hoch darueber. */
+    private static void anreise(String was, Predicate<RegistryEntry<Biome>> passt, int umkreis, long uhrzeit, int flughoehe) {
+        final int dx = versatz, dz = versatz / 2;
         SCHRITTE.add((c, s, t) -> {
             if (t == 0) {
                 s.execute(() -> {
-                    KatastrophenManager.stoppeAlle();
                     ServerWorld w = s.getOverworld();
-                    w.setTimeOfDay(6000);
-                    w.setWeather(24000, 0, false, false);
+                    neueSzene(w, uhrzeit);
                     BlockPos start = w.getSpawnPos().add(dx, 0, dz).withY(70);
-                    BlockPos gefunden = start;
+                    BlockPos gefunden = null;
                     suche:
-                    for (int r = 0; r <= 1500; r += 48) {
+                    for (int r = 0; r <= 4000; r += 48) {
                         int schritte = Math.max(1, r / 24);
                         for (int i = 0; i < schritte; i++) {
                             double a = i / (double) schritte * Math.PI * 2;
                             BlockPos p = start.add((int) (Math.cos(a) * r), 0, (int) (Math.sin(a) * r));
-                            if (offen(w, p) && offen(w, p.add(60, 0, 0)) && offen(w, p.add(110, 0, 0))
-                                    && offen(w, p.add(0, 0, 50)) && offen(w, p.add(-40, 0, 0))) {
+                            if (passt.test(w.getBiome(p)) && passt.test(w.getBiome(p.add(umkreis, 0, 0)))
+                                    && passt.test(w.getBiome(p.add(-umkreis, 0, 0))) && passt.test(w.getBiome(p.add(0, 0, umkreis)))
+                                    && passt.test(w.getBiome(p.add(0, 0, -umkreis)))) {
                                 gefunden = p;
                                 break suche;
                             }
                         }
                     }
+                    if (gefunden == null) gefunden = start;
                     basis = gefunden;
-                    Naturkatastrophen.LOGGER.info("DEMO Gelaende bei {} ({})", basis,
+                    Naturkatastrophen.LOGGER.info("DEMO {}: Gelaende bei {} ({})", was, basis,
                             w.getBiome(basis).getKey().map(k -> k.getValue().toString()).orElse("?"));
+                    spieler(s).teleport(w, basis.getX() + 0.5, flughoehe, basis.getZ() + 0.5, -90f, 70f);
+                });
+            }
+            return t > 450;
+        });
+        bodenFinden();
+    }
+
+    private static void anreise(String was, List<RegistryKey<Biome>> biome, int umkreis) {
+        anreise(was, eines(biome), umkreis, 6000, 190);
+    }
+
+    /** Sucht ein Dorf (fuer Erdbeben und Keiltornado), sonst offenes Gelaende. */
+    private static void dorf(String was) {
+        final int dx = versatz, dz = -versatz / 2;
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) {
+                s.execute(() -> {
+                    ServerWorld w = s.getOverworld();
+                    neueSzene(w, 6000);
+                    BlockPos start = w.getSpawnPos().add(dx, 0, dz);
+                    BlockPos d = w.locateStructure(StructureTags.VILLAGE, start, 60, false);
+                    basis = d != null ? d : start;
+                    Naturkatastrophen.LOGGER.info("DEMO {}: Dorf bei {}", was, d);
                     spieler(s).teleport(w, basis.getX() + 0.5, 190, basis.getZ() + 0.5, -90f, 70f);
                 });
             }
             return t > 450;
         });
+        bodenFinden();
+    }
+
+    private static void bodenFinden() {
         SCHRITTE.add((c, s, t) -> {
             if (t == 0) {
                 s.execute(() -> {
                     ServerWorld w = s.getOverworld();
-                    int y = w.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, basis.getX(), basis.getZ());
-                    basis = basis.withY(y);
+                    basis = basis.withY(Math.max(w.getSeaLevel(), Fx.bodenY(w, basis.getX(), basis.getZ())));
                 });
             }
             return t > 2;
         });
     }
 
-    /** Spieler schaut nach Osten und startet die Katastrophe (sie erscheint vor ihm). */
-    private static void starten(Typ typ) {
+    /** Kueste suchen: Land, das in einer Richtung an den Ozean grenzt. */
+    private static void kueste(String was) {
+        final int dx = versatz, dz = versatz;
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) {
+                s.execute(() -> {
+                    ServerWorld w = s.getOverworld();
+                    neueSzene(w, 6000);
+                    BlockPos start = w.getSpawnPos().add(dx, 0, dz);
+                    BlockPos gefunden = null;
+                    suche:
+                    for (int r = 0; r <= 4000; r += 100) {
+                        int n = Math.max(1, r / 60);
+                        for (int i = 0; i < n; i++) {
+                            double a = i / (double) n * Math.PI * 2;
+                            BlockPos p = start.add((int) (Math.cos(a) * r), 0, (int) (Math.sin(a) * r)).withY(64);
+                            if (w.getBiome(p).isIn(BiomeTags.IS_OCEAN) || w.getBiome(p).isIn(BiomeTags.IS_RIVER)) continue;
+                            for (Direction d : Direction.Type.HORIZONTAL) {
+                                if (w.getBiome(p.offset(d, 30)).isIn(BiomeTags.IS_OCEAN)
+                                        && w.getBiome(p.offset(d, 80)).isIn(BiomeTags.IS_OCEAN)
+                                        && w.getBiome(p.offset(d, 140)).isIn(BiomeTags.IS_OCEAN)
+                                        && !w.getBiome(p.offset(d.getOpposite(), 40)).isIn(BiomeTags.IS_OCEAN)) {
+                                    gefunden = p;
+                                    meer = d;
+                                    break suche;
+                                }
+                            }
+                        }
+                    }
+                    if (gefunden == null) gefunden = start;
+                    basis = gefunden;
+                    Naturkatastrophen.LOGGER.info("DEMO {}: Kueste bei {} Meer {}", was, basis, meer);
+                    spieler(s).teleport(w, basis.getX() + 0.5, 190, basis.getZ() + 0.5, yaw(meer), 70f);
+                });
+            }
+            return t > 450;
+        });
+        bodenFinden();
+    }
+
+    private static float yaw(Direction d) {
+        return (float) Math.toDegrees(Math.atan2(-d.getOffsetX(), d.getOffsetZ()));
+    }
+
+    /** Spieler steht auf der Basis, schaut in Richtung blickYaw und startet die Katastrophe. */
+    private static void starten(Typ typ, String option, float blickYaw) {
         SCHRITTE.add((c, s, t) -> {
             if (t == 0) {
                 s.execute(() -> {
                     ServerWorld w = s.getOverworld();
                     ServerPlayerEntity p = spieler(s);
-                    p.teleport(w, basis.getX() + 0.5, basis.getY() + 2, basis.getZ() + 0.5, -90f, 0f);
-                    Katastrophe k = KatastrophenManager.starte(w, typ, p.getPos(), p, true);
+                    p.teleport(w, basis.getX() + 0.5, basis.getY() + 2, basis.getZ() + 0.5, blickYaw, 0f);
+                    letzterTyp = typ;
+                    Katastrophe k = KatastrophenManager.starte(w, typ, p.getPos(), p, true, option);
                     if (k != null) letztesZiel = k.getPosition();
                     Naturkatastrophen.LOGGER.info("DEMO {} gestartet bei {}", typ, k != null ? k.getPosition() : "nein");
                 });
@@ -169,8 +272,21 @@ public final class Demo {
         });
     }
 
+    private static void starten(Typ typ) {
+        starten(typ, null, -90f);
+    }
+
+    private static Vec3d ziel() {
+        for (Katastrophe k : KatastrophenManager.liste()) {
+            if (k.getTyp() == letzterTyp) return letztesZiel = k.getPosition();
+        }
+        List<Katastrophe> aktiv = KatastrophenManager.liste();
+        if (!aktiv.isEmpty()) letztesZiel = aktiv.get(0).getPosition();
+        return letztesZiel;
+    }
+
     /**
-     * Kamera auf die aktive Katastrophe richten: aus Richtung winkel (Grad, 0 = Osten, 90 = Sueden),
+     * Kamera auf die Katastrophe richten: aus Richtung winkel (Grad, 0 = Osten, 90 = Sueden),
      * im Abstand abstand, hoehe ueber dem Gelaende, Blick auf zielHoehe ueber der Katastrophe.
      */
     private static void kamera(double abstand, double hoehe, double winkel, double zielHoehe) {
@@ -178,17 +294,49 @@ public final class Demo {
             if (t == 0) {
                 s.execute(() -> {
                     ServerWorld w = s.getOverworld();
-                    List<Katastrophe> aktiv = KatastrophenManager.liste();
-                    if (!aktiv.isEmpty()) letztesZiel = aktiv.get(0).getPosition();
-                    Vec3d ziel = letztesZiel;
+                    Vec3d z = ziel();
                     double a = Math.toRadians(winkel);
-                    double ax = ziel.x + Math.cos(a) * abstand, az = ziel.z + Math.sin(a) * abstand;
+                    double ax = z.x + Math.cos(a) * abstand, az = z.z + Math.sin(a) * abstand;
                     int boden = w.getTopY(Heightmap.Type.MOTION_BLOCKING, MathHelper.floor(ax), MathHelper.floor(az));
-                    Vec3d auge = new Vec3d(ax, Math.max(boden, ziel.y) + hoehe, az);
-                    schauen(s, auge, ziel.add(0, zielHoehe, 0));
+                    Vec3d auge = new Vec3d(ax, Math.max(boden, z.y) + hoehe, az);
+                    double zy = Math.max(z.y, w.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, MathHelper.floor(z.x), MathHelper.floor(z.z)));
+                    schauen(s, auge, new Vec3d(z.x, zy + zielHoehe, z.z));
                 });
             }
             return t > 100; // Chunks am neuen Kamerastandort fertig zeichnen lassen
+        });
+    }
+
+    /** Kamera am Standort des Spielers (Basis), Blick zur Katastrophe, um yawVersatz gedreht. */
+    private static void standort(double hoehe, float yawVersatz, float pitch) {
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) {
+                s.execute(() -> {
+                    Vec3d z = ziel();
+                    Vec3d auge = new Vec3d(basis.getX() + 0.5, basis.getY() + hoehe, basis.getZ() + 0.5);
+                    Vec3d d = z.subtract(auge);
+                    float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)) + yawVersatz;
+                    spieler(s).teleport(s.getOverworld(), auge.x, auge.y, auge.z, yaw, pitch);
+                });
+            }
+            return t > 15;
+        });
+    }
+
+    /** Kamera zwischen Katastrophe und Basis (z. B. Hurrikan): abstand vom Zentrum in Richtung Basis. */
+    private static void kameraZurBasis(double abstand, double hoehe, float yawVersatz, double zielHoehe) {
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) {
+                s.execute(() -> {
+                    ServerWorld w = s.getOverworld();
+                    Vec3d z = ziel();
+                    double a = Math.atan2(basis.getZ() - z.z, basis.getX() - z.x) + Math.toRadians(yawVersatz);
+                    double ax = z.x + Math.cos(a) * abstand, az = z.z + Math.sin(a) * abstand;
+                    int boden = Math.max(w.getSeaLevel(), w.getTopY(Heightmap.Type.MOTION_BLOCKING, MathHelper.floor(ax), MathHelper.floor(az)));
+                    schauen(s, new Vec3d(ax, boden + hoehe, az), new Vec3d(z.x, w.getSeaLevel() + zielHoehe, z.z));
+                });
+            }
+            return t > 100;
         });
     }
 
@@ -204,125 +352,219 @@ public final class Demo {
     }
 
     private static void foto(String name) {
+        foto(name, false);
+    }
+
+    /** Screenshot; mit hud = true sieht man auch die Warnung (Titel). */
+    private static void foto(String name, boolean hud) {
         SCHRITTE.add((c, s, t) -> {
+            c.options.hudHidden = !hud;
             if (t < 6) return false; // ein paar Frames nach dem Kamerawechsel
             ScreenshotRecorder.saveScreenshot(c.runDirectory, name + ".png", c.getFramebuffer(), text -> {});
             Naturkatastrophen.LOGGER.info("DEMO Screenshot {}", name);
+            c.options.hudHidden = true;
             return true;
         });
     }
 
     // ------------------------------------------------------------ Szenarien
 
-    private static void tornado() {
-        anreise(600, 0);
-        starten(Typ.TORNADO);
-        warte(110);
-        kamera(60, 6, 100, 16);
-        foto("tornado_1_entstehung");
-        warte(150);
-        kamera(55, 6, 110, 18);
-        foto("tornado_2");
-        warte(180);
-        kamera(50, 5, 120, 18);
-        foto("tornado_3_reif");
+    private static void tornado(String form, boolean imDorf) {
+        if (imDorf) dorf("tornado_" + form);
+        else anreise("tornado_" + form, OFFEN, 60);
+        starten(Typ.TORNADO, form, -90f);
+        foto("tornado_" + form + "_0_warnung", true);
         warte(120);
-        kamera(28, 4, 150, 14);
-        foto("tornado_4_nah");
+        kamera(70, 8, 110, 24);
+        foto("tornado_" + form + "_1_wolke");
+        warte(240);
+        kamera(60, 6, 115, 22);
+        foto("tornado_" + form + "_2_entstehung");
+        warte(240);
+        kamera(55, 5, 125, 22);
+        foto("tornado_" + form + "_3_reif");
         warte(120);
-        kamera(80, 14, 80, 20);
-        foto("tornado_5_weit");
+        kamera(30, 4, 155, 16);
+        foto("tornado_" + form + "_4_nah");
+        warte(100);
+        kamera(110, 18, 80, 26);
+        foto("tornado_" + form + "_5_weit");
     }
 
-    private static void vulkan() {
-        anreise(-600, 400);
-        starten(Typ.VULKAN);
-        warte(220);
-        kamera(120, 25, 180, 20);
-        foto("vulkan_1_aufbau");
-        warte(280);
-        foto("vulkan_2_fertig");
-        warte(90);
-        kamera(150, 35, 190, 45);
-        foto("vulkan_3_ausbruch");
+    private static void wasserhose() {
+        kueste("wasserhose");
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> {
+                ServerWorld w = s.getOverworld();
+                ServerPlayerEntity p = spieler(s);
+                p.teleport(w, basis.getX() + 0.5, basis.getY() + 2, basis.getZ() + 0.5, yaw(meer), 0f);
+                letzterTyp = Typ.TORNADO;
+                Katastrophe k = KatastrophenManager.starte(w, Typ.TORNADO, p.getPos().add(meer.getOffsetX() * 40, 0, meer.getOffsetZ() * 40),
+                        p, true, "wasserhose");
+                if (k != null) letztesZiel = k.getPosition();
+                Naturkatastrophen.LOGGER.info("DEMO WASSERHOSE gestartet bei {}", k != null ? k.getPosition() : "nein");
+            });
+            return t > 2;
+        });
+        warte(400);
+        kamera(60, 4, 100, 22);
+        foto("wasserhose_1");
         warte(250);
-        foto("vulkan_4_aschesaeule");
-        warte(300);
-        kamera(85, 35, 220, 20);
-        foto("vulkan_5_flanke");
-        warte(300);
-        kamera(70, 30, 140, 10);
-        foto("vulkan_6_lava");
-        warte(650);
-        kamera(95, 45, 200, 5);
-        foto("vulkan_7_danach");
+        kamera(45, 3, 140, 18);
+        foto("wasserhose_2_nah");
+        warte(200);
+        kamera(90, 12, 60, 24);
+        foto("wasserhose_3_weit");
     }
 
-    private static void erdbeben() {
-        anreise(500, 500);
-        starten(Typ.ERDBEBEN);
-        warte(140);
-        kamera(26, 12, 200, 0);
-        foto("erdbeben_1");
-        warte(110);
-        foto("erdbeben_2");
-        warte(110);
-        foto("erdbeben_3");
-        warte(150);
-        kamera(14, 26, 210, 0);
-        foto("erdbeben_4_verwerfung");
+    private static void feuerwirbel() {
+        anreise("feuerwirbel", b -> b.isIn(BiomeTags.IS_FOREST), 50, 6000, 190);
+        starten(Typ.FEUERWIRBEL);
+        warte(300);
+        kamera(55, 6, 110, 16);
+        foto("feuerwirbel_1");
+        warte(300);
+        kamera(45, 5, 140, 16);
+        foto("feuerwirbel_2");
+        warte(400);
+        kamera(70, 14, 80, 10);
+        foto("feuerwirbel_3_brand");
+        // dasselbe bei Nacht
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> s.getOverworld().setTimeOfDay(17000));
+            return t > 5;
+        });
+        kamera(55, 6, 120, 16);
+        foto("feuerwirbel_4_nacht");
+    }
+
+    private static void hurrikan() {
+        kueste("hurrikan");
+        starten(Typ.HURRIKAN, null, 0f);
+        foto("hurrikan_0_warnung", true);
+        warte(450);
+        standort(3, 0, -5);
+        foto("hurrikan_1_aussenband");
+        standort(3, 70, 0);
+        foto("hurrikan_2_kueste");
+        kameraZurBasis(120, 4, 0, 6);
+        foto("hurrikan_3_regenband");
+        kameraZurBasis(64, 3, 0, 6);
+        foto("hurrikan_4_augenwand");
+        kameraZurBasis(64, 3, 70, 6);
+        foto("hurrikan_5_augenwand_seite");
+        kameraZurBasis(6, 3, 0, 14);
+        foto("hurrikan_6_im_auge");
+    }
+
+    private static void superzelle() {
+        anreise("superzelle", OFFEN, 80);
+        starten(Typ.SUPERZELLE);
+        foto("superzelle_0_warnung", true);
+        warte(300);
+        standort(3, 0, -12);
+        foto("superzelle_1_anzug");
+        warte(400);
+        standort(3, 0, -22);
+        foto("superzelle_2_wolkenbasis");
+        warte(300);
+        standort(3, 40, -4);
+        foto("superzelle_3_regen");
+        warte(450);
+        standort(25, 0, 8);
+        foto("superzelle_4_weit");
+        warte(300);
+        standort(3, 0, -10);
+        foto("superzelle_5_spaet");
+    }
+
+    private static void hagelsturm() {
+        dorf("hagelsturm");
+        starten(Typ.HAGELSTURM);
+        warte(420);
+        standort(2, 0, 10);
+        foto("hagel_1");
         warte(200);
-        kamera(30, 8, 120, 0);
-        foto("erdbeben_5_seite");
+        standort(4, 90, 25);
+        foto("hagel_2_boden");
+        warte(300);
+        standort(2, 180, 0);
+        foto("hagel_3");
+    }
+
+    private static void schneesturm() {
+        anreise("schneesturm", KALT, 60);
+        starten(Typ.SCHNEESTURM);
+        warte(200);
+        standort(2, 0, 0);
+        foto("blizzard_1_anfang");
+        warte(400);
+        standort(2, 60, 5);
+        foto("blizzard_2_whiteout");
+        warte(500);
+        standort(12, 0, 20);
+        foto("blizzard_3_verweht");
+    }
+
+    private static void sandsturm() {
+        anreise("sandsturm", WUESTE, 90);
+        starten(Typ.SANDSTURM);
+        foto("sandsturm_0_warnung", true);
+        warte(60);
+        standort(4, 0, -4);
+        foto("sandsturm_1_wand");
+        warte(110);
+        standort(4, 0, -6);
+        foto("sandsturm_2_naeher");
+        warte(130);
+        standort(4, 0, -4);
+        foto("sandsturm_3_davor");
+        warte(160);
+        standort(3, 30, 0);
+        foto("sandsturm_4_drin");
+        warte(400);
+        standort(10, 0, 25);
+        foto("sandsturm_5_duenen");
+    }
+
+    private static void waldbrand() {
+        anreise("waldbrand", b -> b.isIn(BiomeTags.IS_FOREST), 50, 6000, 190);
+        starten(Typ.WALDBRAND);
+        warte(300);
+        kamera(45, 12, 200, 4);
+        foto("waldbrand_1");
+        warte(500);
+        kamera(60, 20, 220, 4);
+        foto("waldbrand_2_front");
+        warte(600);
+        kamera(75, 35, 190, 0);
+        foto("waldbrand_3_weit");
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> s.getOverworld().setTimeOfDay(17500));
+            return t > 5;
+        });
+        kamera(60, 18, 160, 4);
+        foto("waldbrand_4_nacht");
+        warte(900);
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> s.getOverworld().setTimeOfDay(6000));
+            return t > 5;
+        });
+        kamera(30, 14, 200, 0);
+        foto("waldbrand_5_asche");
     }
 
     private static void tsunami() {
-        // Kueste suchen: Land, das in einer Richtung an den Ozean grenzt
-        SCHRITTE.add((c, s, t) -> {
-            if (t == 0) {
-                s.execute(() -> {
-                    KatastrophenManager.stoppeAlle();
-                    ServerWorld w = s.getOverworld();
-                    w.setTimeOfDay(6000);
-                    w.setWeather(24000, 0, false, false);
-                    BlockPos spawn = w.getSpawnPos();
-                    BlockPos gefunden = null;
-                    suche:
-                    for (int r = 200; r <= 3000; r += 100) {
-                        for (int i = 0; i < 24; i++) {
-                            double a = i / 24.0 * Math.PI * 2;
-                            BlockPos p = spawn.add((int) (Math.cos(a) * r), 0, (int) (Math.sin(a) * r)).withY(64);
-                            if (w.getBiome(p).isIn(BiomeTags.IS_OCEAN) || w.getBiome(p).isIn(BiomeTags.IS_RIVER)) continue;
-                            for (Direction d : Direction.Type.HORIZONTAL) {
-                                if (w.getBiome(p.offset(d, 30)).isIn(BiomeTags.IS_OCEAN)
-                                        && w.getBiome(p.offset(d, 80)).isIn(BiomeTags.IS_OCEAN)
-                                        && !w.getBiome(p.offset(d.getOpposite(), 40)).isIn(BiomeTags.IS_OCEAN)) {
-                                    gefunden = p;
-                                    meer = d;
-                                    break suche;
-                                }
-                            }
-                        }
-                    }
-                    if (gefunden == null) gefunden = spawn.add(800, 0, 0);
-                    basis = gefunden;
-                    Naturkatastrophen.LOGGER.info("DEMO Kueste bei {} Meer {}", basis, meer);
-                    spieler(s).teleport(w, basis.getX() + 0.5, 190, basis.getZ() + 0.5, 0f, 70f);
-                });
-            }
-            return t > 450;
-        });
+        kueste("tsunami");
         SCHRITTE.add((c, s, t) -> {
             if (t == 0) {
                 s.execute(() -> {
                     ServerWorld w = s.getOverworld();
-                    int y = w.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, basis.getX(), basis.getZ());
-                    basis = basis.withY(Math.max(y, w.getSeaLevel()));
                     ServerPlayerEntity p = spieler(s);
-                    p.teleport(w, basis.getX() + 0.5, basis.getY() + 1, basis.getZ() + 0.5, 0f, 0f);
-                    Katastrophe k = KatastrophenManager.starte(w, Typ.TSUNAMI, p.getPos(), p, true);
+                    p.teleport(w, basis.getX() + 0.5, basis.getY() + 1, basis.getZ() + 0.5, yaw(meer), 0f);
+                    letzterTyp = Typ.TSUNAMI;
+                    Katastrophe k = KatastrophenManager.starte(w, Typ.TSUNAMI, p.getPos(), p, true, null);
                     Naturkatastrophen.LOGGER.info("DEMO TSUNAMI gestartet: {}", k != null ? k.getPosition() : "nein");
-                    // Kamera: landeinwaerts und seitlich, ueber den Baeumen, Blick aufs Meer
                     Vec3d seite = new Vec3d(meer.getOffsetZ(), 0, -meer.getOffsetX());
                     Vec3d aufsMeer = new Vec3d(meer.getOffsetX(), 0, meer.getOffsetZ());
                     Vec3d auge = Vec3d.ofCenter(basis).subtract(aufsMeer.multiply(30)).add(seite.multiply(28));
@@ -334,19 +576,172 @@ public final class Demo {
             }
             return t > 2;
         });
-        warte(80);
+        foto("tsunami_0_warnung", true);
+        warte(70);
         foto("tsunami_1_see");
         warte(60);
         foto("tsunami_2");
         warte(50);
-        foto("tsunami_3");
+        foto("tsunami_3_kueste");
         warte(50);
-        foto("tsunami_4_kueste");
-        warte(50);
-        foto("tsunami_5_land");
+        foto("tsunami_4_land");
         warte(60);
-        foto("tsunami_6");
+        foto("tsunami_5");
         warte(500);
-        foto("tsunami_7_spaet");
+        foto("tsunami_6_spaet");
+    }
+
+    private static void sturzflut() {
+        anreise("sturzflut", b -> b.isIn(BiomeTags.IS_RIVER), 0, 6000, 190);
+        starten(Typ.STURZFLUT);
+        warte(100);
+        kamera(40, 10, 135, 0);
+        foto("sturzflut_1_regen");
+        warte(350);
+        kamera(40, 10, 135, 0);
+        foto("sturzflut_2_steigt");
+        warte(450);
+        kamera(30, 7, 200, 0);
+        foto("sturzflut_3_hoch");
+        warte(1200);
+        kamera(35, 12, 135, 0);
+        foto("sturzflut_4_danach");
+    }
+
+    private static void erdbeben() {
+        dorf("erdbeben");
+        starten(Typ.ERDBEBEN);
+        foto("erdbeben_0_warnung", true);
+        warte(140);
+        kamera(26, 12, 200, 0);
+        foto("erdbeben_1");
+        warte(110);
+        foto("erdbeben_2");
+        warte(110);
+        foto("erdbeben_3");
+        warte(150);
+        kamera(14, 26, 210, 0);
+        foto("erdbeben_4_verwerfung");
+        warte(200);
+        kamera(35, 14, 120, 0);
+        foto("erdbeben_5_dorf");
+    }
+
+    private static void erdfall() {
+        anreise("erdfall", OFFEN, 40);
+        starten(Typ.ERDFALL);
+        warte(80);
+        kamera(18, 5, 180, 0);
+        foto("erdfall_1_risse");
+        warte(80);
+        foto("erdfall_2_einsturz");
+        warte(40);
+        foto("erdfall_3");
+        warte(200);
+        kamera(12, 22, 200, -8);
+        foto("erdfall_4_loch");
+        kamera(4, 2, 180, -30);
+        foto("erdfall_5_tiefe");
+    }
+
+    private static void bergsturz() {
+        anreise("bergsturz", b -> b.isIn(BiomeTags.IS_MOUNTAIN), 60, 6000, 300);
+        // tiefsten Punkt in der Naehe suchen, damit ein Hang darueber liegt
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> {
+                ServerWorld w = s.getOverworld();
+                BlockPos best = basis;
+                int bestY = Integer.MAX_VALUE;
+                for (int dx = -60; dx <= 60; dx += 4) {
+                    for (int dz = -60; dz <= 60; dz += 4) {
+                        int x = basis.getX() + dx, z = basis.getZ() + dz;
+                        if (!Fx.geladen(w, x, z)) continue;
+                        int y = Fx.grundY(w, x, z);
+                        if (y < bestY) {
+                            bestY = y;
+                            best = new BlockPos(x, y, z);
+                        }
+                    }
+                }
+                basis = best;
+            });
+            return t > 2;
+        });
+        starten(Typ.BERGSTURZ);
+        warte(40);
+        kamera(60, 18, 200, -10);
+        foto("bergsturz_1_abbruch");
+        warte(50);
+        foto("bergsturz_2");
+        warte(50);
+        foto("bergsturz_3");
+        warte(60);
+        foto("bergsturz_4");
+        warte(300);
+        kamera(70, 25, 160, -15);
+        foto("bergsturz_5_danach");
+    }
+
+    private static void vulkan() {
+        anreise("vulkan", OFFEN, 60);
+        starten(Typ.VULKAN);
+        warte(220);
+        kamera(140, 25, 180, 20);
+        foto("vulkan_1_aufbau");
+        warte(280);
+        foto("vulkan_2_fertig");
+        warte(90);
+        kamera(170, 35, 190, 45);
+        foto("vulkan_3_ausbruch", true);
+        warte(250);
+        foto("vulkan_4_aschesaeule");
+        warte(300);
+        kamera(95, 35, 220, 20);
+        foto("vulkan_5_flanke");
+        warte(300);
+        kamera(80, 30, 140, 10);
+        foto("vulkan_6_lava");
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> s.getOverworld().setTimeOfDay(17000));
+            return t > 5;
+        });
+        kamera(150, 30, 200, 30);
+        foto("vulkan_7_nacht");
+    }
+
+    private static void meteor() {
+        anreise("meteor", eines(OFFEN), 60, 12800, 190);
+        starten(Typ.METEOR);
+        standort(3, 0, -38);
+        foto("meteor_1_anflug", true);
+        warte(35);
+        standort(3, 0, -20);
+        foto("meteor_2_naeher");
+        warte(30);
+        standort(3, 0, -4);
+        foto("meteor_3_einschlag");
+        warte(35);
+        foto("meteor_4_pilz");
+        warte(40);
+        standort(3, 0, -12);
+        foto("meteor_4b_pilz");
+        warte(200);
+        kamera(30, 22, 210, -5);
+        foto("meteor_5_krater");
+        // Meteoritenschauer bei Nacht
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> s.getOverworld().setTimeOfDay(18000));
+            return t > 5;
+        });
+        starten(Typ.METEOR, "schauer", 0f);
+        warte(30);
+        standort(6, 0, -30);
+        foto("meteor_6_schauer");
+        warte(40);
+        standort(6, 0, -15);
+        foto("meteor_7_schauer");
+        warte(160);
+        standort(30, 0, 30);
+        foto("meteor_8_felder");
     }
 }

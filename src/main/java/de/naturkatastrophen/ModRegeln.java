@@ -15,7 +15,7 @@ public final class ModRegeln {
             "katastrophenAktiv", GameRules.Category.MISC, GameRuleFactory.createBooleanRule(true));
 
     public static final GameRules.Key<GameRules.IntRule> INTERVALL = GameRuleRegistry.register(
-            "katastrophenIntervall", GameRules.Category.MISC, GameRuleFactory.createIntRule(20, 1));
+            "katastrophenIntervall", GameRules.Category.MISC, GameRuleFactory.createIntRule(8, 1));
 
     public static final GameRules.Key<GameRules.BooleanRule> ZERSTOERUNG = GameRuleRegistry.register(
             "katastrophenZerstoerung", GameRules.Category.MISC, GameRuleFactory.createBooleanRule(true));

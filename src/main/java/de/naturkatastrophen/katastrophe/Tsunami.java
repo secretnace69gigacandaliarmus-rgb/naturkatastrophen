@@ -34,9 +34,9 @@ public class Tsunami extends Katastrophe {
     private static final int FLAGS_ENTFERNEN = Block.NOTIFY_LISTENERS | Block.FORCE_STATE;
 
     private static final int START = -96;       // Start weit draussen auf dem Meer
-    private static final int ENDE = 42;         // so weit laeuft die Welle ins Land
-    private static final int HALBE_BREITE = 40;
-    private static final double TEMPO = 0.45;   // Bloecke pro Tick
+    private static final int ENDE = 70;         // so weit laeuft die Welle ins Land
+    private static final int HALBE_BREITE = 60;
+    private static final double TEMPO = 0.5;   // Bloecke pro Tick
 
     /** Wellenprofil von der Front (Index 0) nach hinten, Anteil der vollen Hoehe. */
     private static final double[] PROFIL = {0.55, 0.92, 1.0, 0.97, 0.9, 0.8, 0.68, 0.56, 0.45, 0.35, 0.26, 0.18, 0.11, 0.06};
@@ -81,7 +81,7 @@ public class Tsunami extends Katastrophe {
         this.querX = -dirZ;
         this.querZ = dirX;
         this.pegel = pegel;
-        this.maxHoehe = 11 + random.nextInt(5);
+        this.maxHoehe = 18 + random.nextInt(9);
         this.zerstoeren = zerstoerungAn();
 
         double p1 = random.nextDouble() * 6.28, p2 = random.nextDouble() * 6.28, p3 = random.nextDouble() * 6.28;
@@ -169,7 +169,9 @@ public class Tsunami extends Katastrophe {
             Vec3d f = frontMitte();
             Fx.ton(world, f.x, pegel + 4, f.z, ModSounds.TSUNAMI, 9f, 1.0f);
         }
-        if (alter % 2 == 0) Fx.wackeln(world, frontMitte(), 30, 0.25f, ModNetz.ART_SONSTIGES);
+        if (alter % 2 == 0) Fx.wackeln(world, frontMitte(), 60, 0.45f, ModNetz.ART_SONSTIGES);
+        if (alter == 1) voegelFliehen(Vec3d.ofCenter(zentrum), 4);
+        if (alter % 80 == 0) tiereFliehen(Vec3d.ofCenter(zentrum), 90);
     }
 
     /** Auf offener See flach, baut sich vor der Kueste auf, verliert an Land an Kraft. */
@@ -261,7 +263,11 @@ public class Tsunami extends Katastrophe {
             return true;
         }
         float h = s.getHardness(world, p);
-        return h >= 0 && h <= 0.35f;
+        if (h >= 0 && h <= 0.35f) return true;
+        // Holzbauten und Baeume haelt eine solche Welle nicht stand
+        return h >= 0 && h <= 3f && (s.isIn(BlockTags.PLANKS) || s.isIn(BlockTags.LOGS) || s.isIn(BlockTags.WOODEN_FENCES)
+                || s.isIn(BlockTags.WOODEN_SLABS) || s.isIn(BlockTags.WOODEN_STAIRS) || s.isIn(BlockTags.WOODEN_DOORS)
+                || s.isIn(BlockTags.WOODEN_TRAPDOORS) || s.isIn(BlockTags.WOOL) || s.isIn(BlockTags.FENCE_GATES));
     }
 
     private Vec3d frontMitte() {

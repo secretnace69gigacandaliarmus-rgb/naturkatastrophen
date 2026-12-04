@@ -14,6 +14,20 @@ public final class ModSounds {
     public static final SoundEvent VULKAN_AUSBRUCH = registrieren("vulkan_ausbruch");
     public static final SoundEvent VULKAN_GROLLEN = registrieren("vulkan_grollen");
 
+    public static final SoundEvent WIND = registrieren("wind");
+    public static final SoundEvent STARKREGEN = registrieren("starkregen");
+    public static final SoundEvent HAGEL = registrieren("hagel");
+    public static final SoundEvent SCHNEESTURM = registrieren("schneesturm");
+    public static final SoundEvent SANDSTURM = registrieren("sandsturm");
+    public static final SoundEvent FEUER = registrieren("feuer");
+    public static final SoundEvent SIRENE = registrieren("sirene");
+    public static final SoundEvent DONNER = registrieren("donner");
+    public static final SoundEvent METEOR_FLUG = registrieren("meteor_flug");
+    public static final SoundEvent METEOR_EINSCHLAG = registrieren("meteor_einschlag");
+    public static final SoundEvent LAWINE = registrieren("lawine");
+    public static final SoundEvent ERDFALL = registrieren("erdfall");
+    public static final SoundEvent HURRIKAN = registrieren("hurrikan");
+
     private ModSounds() {}
 
     private static SoundEvent registrieren(String name) {

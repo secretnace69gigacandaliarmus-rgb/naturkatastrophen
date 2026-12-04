@@ -7,6 +7,14 @@ import net.minecraft.block.BlockState;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.packet.s2c.play.SubtitleS2CPacket;
+import net.minecraft.network.packet.s2c.play.TitleFadeS2CPacket;
+import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+import de.naturkatastrophen.registry.ModSounds;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -67,6 +75,30 @@ public final class Fx {
                 spieler.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, 140, 0, false, false));
             }
         }
+    }
+
+    /** Unwetterwarnung: grosser Titel auf dem Bildschirm und Sirene. */
+    public static void warnung(ServerWorld world, Vec3d mitte, double radius, String titel, String untertitel) {
+        for (ServerPlayerEntity spieler : world.getPlayers()) {
+            if (spieler.squaredDistanceTo(mitte) > radius * radius) continue;
+            spieler.networkHandler.sendPacket(new TitleFadeS2CPacket(8, 70, 25));
+            spieler.networkHandler.sendPacket(new SubtitleS2CPacket(Text.literal(untertitel).formatted(Formatting.GOLD)));
+            spieler.networkHandler.sendPacket(new TitleS2CPacket(Text.literal("\u26a0 " + titel + " \u26a0").formatted(Formatting.RED, Formatting.BOLD)));
+            spieler.playSound(ModSounds.SIRENE, net.minecraft.sound.SoundCategory.MASTER, 0.9f, 1.0f);
+        }
+    }
+
+    /**
+     * Wind wirkt auf ein Wesen: die waagerechte Geschwindigkeit naehert sich dem Wind an.
+     * Fliegende Spieler im Kreativmodus und Zuschauer bleiben unberuehrt.
+     */
+    public static void windSchieben(Entity e, double wx, double wz, double faktor) {
+        if (e.isSpectator()) return;
+        if (e instanceof PlayerEntity p && p.getAbilities().flying) return;
+        var v = e.getVelocity();
+        double k = e.isOnGround() ? faktor * 0.6 : faktor;
+        e.setVelocity(v.x + (wx - v.x) * k, v.y, v.z + (wz - v.z) * k);
+        e.velocityModified = true;
     }
 
     public static boolean geladen(ServerWorld world, int x, int z) {

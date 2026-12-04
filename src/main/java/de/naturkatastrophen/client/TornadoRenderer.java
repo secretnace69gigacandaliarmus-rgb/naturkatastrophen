@@ -3,6 +3,7 @@ package de.naturkatastrophen.client;
 import de.naturkatastrophen.Naturkatastrophen;
 import de.naturkatastrophen.entity.TornadoEntity;
 import net.minecraft.client.render.Frustum;
+import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
@@ -16,15 +17,28 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 /**
- * Zeichnet den Tornado als 3D-Trichter: drei ineinanderliegende, gegeneinander rotierende
- * Wolkenhuellen mit eigener Textur, die nach oben in eine Wolkenbasis (Wall Cloud) uebergehen.
+ * Zeichnet den Tornado als 3D-Trichter aus mehreren, gegeneinander rotierenden Wolkenhuellen, je nach Form:
+ * Seil, Kegel, Keil, Mehrfachwirbel (mit kreisenden Saugwirbeln), Wasserhose oder Feuerwirbel.
  */
 public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
     private static final Identifier TRICHTER = new Identifier(Naturkatastrophen.MOD_ID, "textures/entity/tornado.png");
+    private static final Identifier FEUER = new Identifier(Naturkatastrophen.MOD_ID, "textures/entity/feuer.png");
     private static final Identifier DECKE = new Identifier(Naturkatastrophen.MOD_ID, "textures/entity/wolkendecke.png");
-    private static final int RINGE = 32;
+    private static final int RINGE = 34;
     private static final int SEGMENTE = 40;
     private static final float ZWEI_PI = (float) (Math.PI * 2);
+    private static final int VOLL_HELL = LightmapTextureManager.MAX_LIGHT_COORDINATE;
+
+    /** Eine Huelle: Radiusfaktor, Deckkraft, Farbe, Drehtempo, Texturwiederholung, sichtbar bis Hoehe t. */
+    private record Huelle(float faktor, float alpha, float r, float g, float b, float dreh, int uWdh, float bis) {}
+
+    private interface Achse {
+        void versatz(float t, float[] aus);
+    }
+
+    private interface Radius {
+        float r(float t);
+    }
 
     public TornadoRenderer(EntityRendererFactory.Context ctx) {
         super(ctx);
@@ -41,133 +55,205 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
         return TRICHTER;
     }
 
+    private static Huelle[] huellen(int form) {
+        return switch (form) {
+            case TornadoEntity.SEIL -> new Huelle[]{
+                    new Huelle(0.85f, 1.0f, 0.55f, 0.55f, 0.58f, 0.07f, 2, 1f),
+                    new Huelle(1.35f, 0.42f, 0.68f, 0.68f, 0.71f, 0.05f, 2, 1f)};
+            case TornadoEntity.KEIL -> new Huelle[]{
+                    new Huelle(0.86f, 1.0f, 0.21f, 0.21f, 0.23f, 0.035f, 3, 1f),
+                    new Huelle(1.0f, 0.93f, 0.29f, 0.29f, 0.31f, 0.026f, 4, 1f),
+                    new Huelle(1.16f, 0.6f, 0.38f, 0.37f, 0.38f, 0.018f, 4, 1f)};
+            case TornadoEntity.MEHRFACH -> new Huelle[]{
+                    new Huelle(1.0f, 0.34f, 0.42f, 0.42f, 0.45f, 0.03f, 3, 1f),
+                    new Huelle(1.2f, 0.22f, 0.50f, 0.50f, 0.52f, 0.02f, 3, 1f)};
+            case TornadoEntity.WASSERHOSE -> new Huelle[]{
+                    new Huelle(0.85f, 0.9f, 0.74f, 0.78f, 0.84f, 0.07f, 2, 1f),
+                    new Huelle(1.35f, 0.4f, 0.84f, 0.87f, 0.92f, 0.05f, 2, 1f)};
+            case TornadoEntity.FEUER -> new Huelle[]{
+                    new Huelle(1.25f, 0.5f, 0.17f, 0.15f, 0.14f, 0.03f, 2, 1f)};
+            default -> new Huelle[]{
+                    new Huelle(0.80f, 1.0f, 0.30f, 0.30f, 0.32f, 0.05f, 2, 1f),
+                    new Huelle(1.0f, 0.88f, 0.40f, 0.40f, 0.42f, 0.034f, 3, 1f),
+                    new Huelle(1.25f, 0.5f, 0.52f, 0.52f, 0.54f, 0.022f, 3, 1f)};
+        };
+    }
+
     @Override
     public void render(TornadoEntity entity, float yaw, float tickDelta, MatrixStack matrices,
                        VertexConsumerProvider vertexConsumers, int light) {
         float s = entity.getStaerke(tickDelta);
         if (s < 0.01f) return;
+        int form = entity.getForm();
+        float g = entity.getGroesse();
         float zeit = entity.age + tickDelta;
-        // Beim Entstehen senkt sich der Trichter aus der Wolke herab
-        float unten = 1f - MathHelper.clamp(s * 1.5f, 0f, 1f);
+        float hoehe = TornadoEntity.hoehe(form);
+        float unten = 1f - MathHelper.clamp(s * 1.5f, 0f, 1f); // Trichter senkt sich aus der Wolke
 
         MatrixStack.Entry eintrag = matrices.peek();
         Matrix4f pos = eintrag.getPositionMatrix();
         Matrix3f nrm = eintrag.getNormalMatrix();
+        Achse hauptachse = (t, aus) -> {
+            aus[0] = TornadoEntity.versatzX(t, zeit, form);
+            aus[1] = TornadoEntity.versatzZ(t, zeit, form);
+        };
+        Radius hauptradius = t -> TornadoEntity.trichterRadius(t, s, form, g);
+
+        // Feuerwirbel: leuchtende Flammenhuellen
+        if (form == TornadoEntity.FEUER) {
+            VertexConsumer feuer = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucentEmissive(FEUER));
+            huelle(feuer, pos, nrm, zeit, unten, hoehe, hauptachse, hauptradius,
+                    new Huelle(0.7f, 0.95f, 1.0f, 0.85f, 0.45f, 0.10f, 2, 0.85f), VOLL_HELL);
+            huelle(feuer, pos, nrm, zeit, unten, hoehe, hauptachse, hauptradius,
+                    new Huelle(1.0f, 0.75f, 1.0f, 0.5f, 0.15f, 0.07f, 3, 0.7f), VOLL_HELL);
+        }
 
         VertexConsumer vc = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucent(TRICHTER));
-        huelle(vc, pos, nrm, zeit, s, unten, 0.80f, 1.00f, 0.30f, 0.050f, 2, light);
-        huelle(vc, pos, nrm, zeit, s, unten, 1.00f, 0.88f, 0.40f, 0.034f, 3, light);
-        huelle(vc, pos, nrm, zeit, s, unten, 1.25f, 0.50f, 0.52f, 0.022f, 3, light);
-        if (unten < 0.05f) staubkragen(vc, pos, nrm, zeit, s, light);
+        for (Huelle h : huellen(form)) huelle(vc, pos, nrm, zeit, unten, hoehe, hauptachse, hauptradius, h, light);
 
+        // Mehrfachwirbel: Saugwirbel kreisen um das Zentrum
+        if (form == TornadoEntity.MEHRFACH) {
+            int anzahl = 4;
+            for (int i = 0; i < anzahl; i++) {
+                final int n = i;
+                Achse sub = (t, aus) -> {
+                    float w = zeit * 0.07f + n * ZWEI_PI / anzahl + t * 1.3f;
+                    float r = TornadoEntity.trichterRadius(t, s, form, g) * 0.55f;
+                    aus[0] = TornadoEntity.versatzX(t, zeit, form) + MathHelper.cos(w) * r;
+                    aus[1] = TornadoEntity.versatzZ(t, zeit, form) + MathHelper.sin(w) * r;
+                };
+                Radius subR = t -> (0.6f + 0.9f * s) * g * (1f + t * 2.2f);
+                huelle(vc, pos, nrm, zeit, unten, hoehe, sub, subR, new Huelle(1f, 0.95f, 0.33f, 0.33f, 0.35f, 0.09f, 2, 0.75f), light);
+            }
+        }
+
+        if (unten < 0.05f) staubkragen(vertexConsumers, pos, nrm, zeit, s, form, g, light);
         VertexConsumer dc = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucent(DECKE));
-        wolkendecke(dc, pos, zeit, s, light);
-
+        wolkendecke(dc, pos, zeit, s, form, g, hoehe, light);
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light);
     }
 
-    private void huelle(VertexConsumer vc, Matrix4f pos, Matrix3f nrm, float zeit, float s, float unten,
-                        float faktor, float alpha, float hell, float drehTempo, int uWdh, int licht) {
+    private void huelle(VertexConsumer vc, Matrix4f pos, Matrix3f nrm, float zeit, float unten, float hoehe,
+                        Achse achse, Radius radius, Huelle h, int licht) {
+        float[] a0 = new float[2], a1 = new float[2];
         for (int i = 0; i < RINGE; i++) {
             float t0 = i / (float) RINGE, t1 = (i + 1) / (float) RINGE;
-            if (t1 < unten) continue;
+            if (t1 < unten || t0 > h.bis()) continue;
+            achse.versatz(t0, a0);
+            achse.versatz(t1, a1);
+            float r0 = radius.r(t0), r1 = radius.r(t1);
             for (int j = 0; j < SEGMENTE; j++) {
                 float w0 = j / (float) SEGMENTE * ZWEI_PI, w1 = (j + 1) / (float) SEGMENTE * ZWEI_PI;
-                ecke(vc, pos, nrm, t0, w0, zeit, s, unten, faktor, alpha, hell, drehTempo, uWdh, licht);
-                ecke(vc, pos, nrm, t1, w0, zeit, s, unten, faktor, alpha, hell, drehTempo, uWdh, licht);
-                ecke(vc, pos, nrm, t1, w1, zeit, s, unten, faktor, alpha, hell, drehTempo, uWdh, licht);
-                ecke(vc, pos, nrm, t0, w1, zeit, s, unten, faktor, alpha, hell, drehTempo, uWdh, licht);
+                ecke(vc, pos, nrm, t0, w0, a0, r0, zeit, unten, hoehe, h, licht);
+                ecke(vc, pos, nrm, t1, w0, a1, r1, zeit, unten, hoehe, h, licht);
+                ecke(vc, pos, nrm, t1, w1, a1, r1, zeit, unten, hoehe, h, licht);
+                ecke(vc, pos, nrm, t0, w1, a0, r0, zeit, unten, hoehe, h, licht);
             }
         }
     }
 
-    private void ecke(VertexConsumer vc, Matrix4f pos, Matrix3f nrm, float t, float w, float zeit, float s,
-                      float unten, float faktor, float alpha, float hell, float drehTempo, int uWdh, int licht) {
+    private void ecke(VertexConsumer vc, Matrix4f pos, Matrix3f nrm, float t, float w, float[] achse, float radius,
+                      float zeit, float unten, float hoehe, Huelle h, int licht) {
         float beule = 1f + 0.07f * MathHelper.sin(w * 3f + zeit * 0.11f + t * 9f)
                 + 0.04f * MathHelper.sin(w * 5f - zeit * 0.07f + t * 4f);
-        float r = TornadoEntity.trichterRadius(t, s) * faktor * beule;
-        float x = TornadoEntity.versatzX(t, zeit) + MathHelper.cos(w) * r;
-        float z = TornadoEntity.versatzZ(t, zeit) + MathHelper.sin(w) * r;
-        float y = t * TornadoEntity.HOEHE;
-
-        // unten schneller (Drehimpuls), Textur steigt langsam nach oben
-        float u = w / ZWEI_PI * uWdh - zeit * drehTempo * (1f + (1f - t) * 1.8f);
+        float r = radius * h.faktor() * beule;
+        float x = achse[0] + MathHelper.cos(w) * r;
+        float z = achse[1] + MathHelper.sin(w) * r;
+        float y = t * hoehe;
+        float u = w / ZWEI_PI * h.uWdh() - zeit * h.dreh() * (1f + (1f - t) * 1.8f);
         float v = t * 2.5f - zeit * 0.006f;
-
-        float a = alpha * MathHelper.clamp((t - unten) / 0.08f, 0f, 1f) * (1f - smooth(0.72f, 1f, t));
-        // unten vom Staub braeunlich, oben grau
-        float braun = 1f - smooth(0.02f, 0.2f, t);
-        float rr = hell * (1f + 0.15f * braun), gg = hell * (1f + 0.04f * braun), bb = hell * (1.04f - 0.12f * braun);
-
-        vc.vertex(pos, x, y, z).color(rr, gg, bb, a).texture(u, v).overlay(OverlayTexture.DEFAULT_UV)
-                .light(licht).normal(nrm, MathHelper.cos(w), 0f, MathHelper.sin(w)).next();
+        float a = h.alpha() * MathHelper.clamp((t - unten) / 0.08f, 0f, 1f) * (1f - glatt(0.72f, 1f, t))
+                * (h.bis() < 1f ? 1f - glatt(h.bis() - 0.15f, h.bis(), t) : 1f);
+        float braun = 1f - glatt(0.02f, 0.2f, t);
+        float rr = h.r() * (1f + 0.15f * braun), gg = h.g() * (1f + 0.04f * braun), bb = h.b() * (1.04f - 0.12f * braun);
+        vc.vertex(pos, x, y, z).color(Math.min(1f, rr), Math.min(1f, gg), Math.min(1f, bb), a).texture(u, v)
+                .overlay(OverlayTexture.DEFAULT_UV).light(licht).normal(nrm, MathHelper.cos(w), 0f, MathHelper.sin(w)).next();
     }
 
-    /** Breiter, wirbelnder Staub- und Truemmerkragen am Boden. */
-    private void staubkragen(VertexConsumer vc, Matrix4f pos, Matrix3f nrm, float zeit, float s, int licht) {
+    /** Breiter, wirbelnder Truemmer-, Gischt- oder Glutkragen am Boden. */
+    private void staubkragen(VertexConsumerProvider vcp, Matrix4f pos, Matrix3f nrm, float zeit, float s, int form, float g, int licht) {
+        float skala = switch (form) {
+            case TornadoEntity.KEIL -> 1.9f;
+            case TornadoEntity.MEHRFACH -> 1.4f;
+            case TornadoEntity.SEIL -> 0.6f;
+            case TornadoEntity.WASSERHOSE -> 0.9f;
+            default -> 1f;
+        } * g;
+        float cr, cg, cb;
+        VertexConsumer vc;
+        int l = licht;
+        if (form == TornadoEntity.FEUER) {
+            vc = vcp.getBuffer(RenderLayer.getEntityTranslucentEmissive(FEUER));
+            cr = 1f; cg = 0.55f; cb = 0.2f;
+            l = VOLL_HELL;
+        } else {
+            vc = vcp.getBuffer(RenderLayer.getEntityTranslucent(TRICHTER));
+            if (form == TornadoEntity.WASSERHOSE) { cr = 0.9f; cg = 0.93f; cb = 0.97f; }
+            else { cr = 0.50f; cg = 0.44f; cb = 0.37f; }
+        }
         int ringe = 6;
-        float hoehe = 7f * s;
+        float hoehe = 7f * s * Math.max(1f, skala * 0.8f);
         for (int lage = 0; lage < 2; lage++) {
-            float rBasis = (5.5f + 3.5f * s) * (lage == 0 ? 0.8f : 1.15f);
+            float rBasis = (5.5f + 3.5f * s) * skala * (lage == 0 ? 0.8f : 1.15f);
             float alphaBasis = lage == 0 ? 0.62f : 0.35f;
             for (int i = 0; i < ringe; i++) {
                 float t0 = i / (float) ringe, t1 = (i + 1) / (float) ringe;
                 for (int j = 0; j < SEGMENTE; j++) {
                     float w0 = j / (float) SEGMENTE * ZWEI_PI, w1 = (j + 1) / (float) SEGMENTE * ZWEI_PI;
-                    kragenEcke(vc, pos, nrm, t0, w0, zeit, rBasis, hoehe, alphaBasis, lage, licht);
-                    kragenEcke(vc, pos, nrm, t1, w0, zeit, rBasis, hoehe, alphaBasis, lage, licht);
-                    kragenEcke(vc, pos, nrm, t1, w1, zeit, rBasis, hoehe, alphaBasis, lage, licht);
-                    kragenEcke(vc, pos, nrm, t0, w1, zeit, rBasis, hoehe, alphaBasis, lage, licht);
+                    kragenEcke(vc, pos, nrm, t0, w0, zeit, rBasis, hoehe, alphaBasis, lage, l, cr, cg, cb);
+                    kragenEcke(vc, pos, nrm, t1, w0, zeit, rBasis, hoehe, alphaBasis, lage, l, cr, cg, cb);
+                    kragenEcke(vc, pos, nrm, t1, w1, zeit, rBasis, hoehe, alphaBasis, lage, l, cr, cg, cb);
+                    kragenEcke(vc, pos, nrm, t0, w1, zeit, rBasis, hoehe, alphaBasis, lage, l, cr, cg, cb);
                 }
             }
         }
     }
 
-    private void kragenEcke(VertexConsumer vc, Matrix4f pos, Matrix3f nrm, float t, float w, float zeit,
-                            float rBasis, float hoehe, float alphaBasis, int lage, int licht) {
+    private void kragenEcke(VertexConsumer vc, Matrix4f pos, Matrix3f nrm, float t, float w, float zeit, float rBasis,
+                            float hoehe, float alphaBasis, int lage, int licht, float cr, float cg, float cb) {
         float beule = 1f + 0.12f * MathHelper.sin(w * 4f + zeit * 0.13f + lage) + 0.06f * MathHelper.sin(w * 7f - zeit * 0.2f);
         float r = rBasis * (1f - 0.35f * t) * beule;
         float x = MathHelper.cos(w) * r, z = MathHelper.sin(w) * r, y = t * hoehe;
         float u = w / ZWEI_PI * 3f - zeit * 0.07f;
         float v = t * 0.8f + lage * 0.5f - zeit * 0.01f;
-        float a = alphaBasis * (1f - smooth(0.4f, 1f, t)) * MathHelper.clamp(t / 0.1f, 0.3f, 1f);
-        vc.vertex(pos, x, y, z).color(0.50f, 0.44f, 0.37f, a).texture(u, v).overlay(OverlayTexture.DEFAULT_UV)
+        float a = alphaBasis * (1f - glatt(0.4f, 1f, t)) * MathHelper.clamp(t / 0.1f, 0.3f, 1f);
+        vc.vertex(pos, x, y, z).color(cr, cg, cb, a).texture(u, v).overlay(OverlayTexture.DEFAULT_UV)
                 .light(licht).normal(nrm, MathHelper.cos(w), 0f, MathHelper.sin(w)).next();
     }
 
-    private void wolkendecke(VertexConsumer vc, Matrix4f pos, float zeit, float s, int licht) {
+    private void wolkendecke(VertexConsumer vc, Matrix4f pos, float zeit, float s, int form, float g, float hoehe, int licht) {
         int ringe = 9;
-        float maxR = 30f + 12f * s;
-        float ox = TornadoEntity.versatzX(1f, zeit), oz = TornadoEntity.versatzZ(1f, zeit);
+        float maxR = (30f + 14f * s) * (form == TornadoEntity.KEIL ? 1.4f : 1f) * Math.max(1f, g);
+        float ox = TornadoEntity.versatzX(1f, zeit, form), oz = TornadoEntity.versatzZ(1f, zeit, form);
+        float hell = form == TornadoEntity.FEUER ? 0.16f : form == TornadoEntity.WASSERHOSE ? 0.45f : 0.30f;
         for (int k = 0; k < ringe; k++) {
             float r0 = k / (float) ringe * maxR, r1 = (k + 1) / (float) ringe * maxR;
             for (int j = 0; j < SEGMENTE; j++) {
                 float w0 = j / (float) SEGMENTE * ZWEI_PI, w1 = (j + 1) / (float) SEGMENTE * ZWEI_PI;
-                deckenEcke(vc, pos, r0, w0, maxR, ox, oz, zeit, s, licht);
-                deckenEcke(vc, pos, r0, w1, maxR, ox, oz, zeit, s, licht);
-                deckenEcke(vc, pos, r1, w1, maxR, ox, oz, zeit, s, licht);
-                deckenEcke(vc, pos, r1, w0, maxR, ox, oz, zeit, s, licht);
+                deckenEcke(vc, pos, r0, w0, maxR, ox, oz, zeit, s, hoehe, hell, licht);
+                deckenEcke(vc, pos, r0, w1, maxR, ox, oz, zeit, s, hoehe, hell, licht);
+                deckenEcke(vc, pos, r1, w1, maxR, ox, oz, zeit, s, hoehe, hell, licht);
+                deckenEcke(vc, pos, r1, w0, maxR, ox, oz, zeit, s, hoehe, hell, licht);
             }
         }
     }
 
     private void deckenEcke(VertexConsumer vc, Matrix4f pos, float r, float w, float maxR, float ox, float oz,
-                            float zeit, float s, int licht) {
+                            float zeit, float s, float hoehe, float hell, int licht) {
         float rel = r / maxR;
         float x = ox + MathHelper.cos(w) * r;
         float z = oz + MathHelper.sin(w) * r;
-        // Wall Cloud: in der Mitte abgesenkt, aussen flach
-        float y = TornadoEntity.HOEHE + 2f - 9f * (1f - rel) * (1f - rel) * s;
+        float y = hoehe + 2f - 9f * (1f - rel) * (1f - rel) * s;
         float dreh = zeit * 0.004f;
         float u = (MathHelper.cos(w + dreh) * r) / 40f;
         float v = (MathHelper.sin(w + dreh) * r) / 40f;
         float a = 0.92f * (1f - rel * rel * rel) * MathHelper.clamp(s * 2.5f, 0f, 1f);
-        float hell = 0.32f + 0.1f * rel;
-        vc.vertex(pos, x, y, z).color(hell, hell, hell * 1.05f, a).texture(u, v).overlay(OverlayTexture.DEFAULT_UV)
+        float h = hell + 0.1f * rel;
+        vc.vertex(pos, x, y, z).color(h, h, h * 1.05f, a).texture(u, v).overlay(OverlayTexture.DEFAULT_UV)
                 .light(licht).normal(0f, -1f, 0f).next();
     }
 
-    private static float smooth(float a, float b, float x) {
+    private static float glatt(float a, float b, float x) {
         float t = MathHelper.clamp((x - a) / (b - a), 0f, 1f);
         return t * t * (3 - 2 * t);
     }

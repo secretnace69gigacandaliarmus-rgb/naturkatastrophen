@@ -31,7 +31,7 @@ import net.minecraft.util.math.Vec3d;
  * Glas zerspringt, Mauerwerk bekommt Risse, lose Bloecke und Hoehlendecken stuerzen ein.
  */
 public class Erdbeben extends Katastrophe {
-    private static final double RADIUS = 40.0;
+    private static final double RADIUS = 70.0;
     private static final Map<Block, Block> RISSIG = new HashMap<>();
 
     static {
@@ -69,7 +69,7 @@ public class Erdbeben extends Katastrophe {
             stoesse.add(new Stoss(t, d, 0.18f + random.nextFloat() * 0.15f, false));
             t += d + 30 + random.nextInt(50);
         }
-        int hauptDauer = 200 + random.nextInt(80);
+        int hauptDauer = 320 + random.nextInt(120);
         stoesse.add(new Stoss(t, hauptDauer, 1.0f, true));
         t += hauptDauer;
         int nachbeben = 2 + random.nextInt(3);
@@ -82,18 +82,21 @@ public class Erdbeben extends Katastrophe {
         this.dauer = t + 20;
         for (int i = 0; i < zitterPhasen.length; i++) zitterPhasen[i] = random.nextDouble() * Math.PI * 2;
 
-        planeVerwerfung();
+        planeVerwerfung(zentrum);
+        // ein zweiter, versetzter Bruch
+        double a2 = random.nextDouble() * Math.PI * 2;
+        planeVerwerfung(zentrum.add((int) (Math.cos(a2) * 25), 0, (int) (Math.sin(a2) * 25)));
     }
 
-    private void planeVerwerfung() {
+    private void planeVerwerfung(BlockPos ursprung) {
         double winkel = random.nextDouble() * Math.PI;
         double nx = -Math.sin(winkel), nz = Math.cos(winkel); // Normale zur Verwerfung
         int seite = random.nextBoolean() ? 1 : -1;            // diese Seite wird angehoben
-        int laenge = 28 + random.nextInt(14);
+        int laenge = 34 + random.nextInt(18);
 
         // beide Richtungen vom Epizentrum aus, abwechselnd, damit der Riss nach aussen waechst
-        double[] px = {zentrum.getX() + 0.5, zentrum.getX() + 0.5};
-        double[] pz = {zentrum.getZ() + 0.5, zentrum.getZ() + 0.5};
+        double[] px = {ursprung.getX() + 0.5, ursprung.getX() + 0.5};
+        double[] pz = {ursprung.getZ() + 0.5, ursprung.getZ() + 0.5};
         double[] versatz = {0, 0};
         for (int i = 0; i < laenge; i++) {
             for (int richtung = 0; richtung < 2; richtung++) {
@@ -158,7 +161,9 @@ public class Erdbeben extends Katastrophe {
         float i = intensitaet(alter);
         Vec3d mitte = Vec3d.ofCenter(zentrum);
 
-        if (alter % 2 == 0) Fx.wackeln(world, mitte, 90, i, ModNetz.ART_ERDBEBEN);
+        if (alter % 2 == 0) Fx.wackeln(world, mitte, 160, Math.min(1f, i * 1.15f), ModNetz.ART_ERDBEBEN);
+        if (alter == 5) voegelFliehen(mitte, 4);
+        if (alter % 80 == 0) tiereFliehen(mitte, 80);
         wesenSchuetteln(i);
         staub(i);
 
@@ -262,7 +267,7 @@ public class Erdbeben extends Katastrophe {
 
     private void gebaeudeschaeden(float i) {
         int r = (int) RADIUS;
-        int versuche = (int) (10 * i);
+        int versuche = (int) (26 * i);
         for (int k = 0; k < versuche; k++) {
             int bx = zentrum.getX() + random.nextInt(r * 2 + 1) - r;
             int bz = zentrum.getZ() + random.nextInt(r * 2 + 1) - r;
@@ -282,7 +287,7 @@ public class Erdbeben extends Katastrophe {
 
     /** Lose Bloecke ueber Hohlraeumen (Decken, Ueberhaenge, Mauern) stuerzen ab. */
     private void einstuerze(float i) {
-        int versuche = (int) (6 * i);
+        int versuche = (int) (16 * i);
         for (int k = 0; k < versuche; k++) {
             BlockPos p;
             List<ServerPlayerEntity> spieler = world.getPlayers();

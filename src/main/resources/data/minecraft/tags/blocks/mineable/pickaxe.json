@@ -4,6 +4,9 @@
     "naturkatastrophen:vulkangestein",
     "naturkatastrophen:lavagestein",
     "naturkatastrophen:gluehendes_lavagestein",
-    "naturkatastrophen:bimsstein"
+    "naturkatastrophen:bimsstein",
+    "naturkatastrophen:meteoritengestein",
+    "naturkatastrophen:meteoreisen",
+    "naturkatastrophen:hageleis"
   ]
 }

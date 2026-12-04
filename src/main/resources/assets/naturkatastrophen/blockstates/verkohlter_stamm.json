@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "naturkatastrophen:block/verkohlter_stamm"
+    },
+    "axis=z": {
+      "model": "naturkatastrophen:block/verkohlter_stamm_horizontal",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "naturkatastrophen:block/verkohlter_stamm_horizontal",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

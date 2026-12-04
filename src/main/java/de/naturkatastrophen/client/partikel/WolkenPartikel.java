@@ -129,6 +129,14 @@ public class WolkenPartikel extends SpriteBillboardParticle {
         return new Fabrik(s, 0.22f, 0.21f, 0.21f, 0.8f, 0.5f, 2.2f, 50, 0.95f, 0.01f, 0.001f, 0);
     }
 
+    public static Fabrik schneestaub(SpriteProvider s) {
+        return new Fabrik(s, 0.95f, 0.97f, 1.0f, 0.7f, 1.5f, 6.0f, 70, 0.95f, 0.003f, 0f, 0);
+    }
+
+    public static Fabrik rauchsaeule(SpriteProvider s) {
+        return new Fabrik(s, 0.33f, 0.30f, 0.28f, 0.9f, 3.0f, 14.0f, 360, 0.985f, 0.004f, 0.002f, 0);
+    }
+
     public static Fabrik tornadowolke(SpriteProvider s) {
         return new Fabrik(s, 0.50f, 0.50f, 0.53f, 0.8f, 2.0f, 4.0f, 40, 0.95f, 0.02f, 0f, 0);
     }

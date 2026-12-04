@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.MapColor;
+import net.minecraft.block.PillarBlock;
 import net.minecraft.block.SnowBlock;
 import net.minecraft.block.piston.PistonBehavior;
 import net.minecraft.item.BlockItem;
@@ -46,6 +47,30 @@ public final class ModBloecke {
                     .blockVision((state, world, pos) -> state.get(SnowBlock.LAYERS) >= 8)
                     .pistonBehavior(PistonBehavior.DESTROY)));
 
+    public static final Block METEORITENGESTEIN = registrieren("meteoritengestein", new Block(
+            AbstractBlock.Settings.create().mapColor(MapColor.BLACK).requiresTool()
+                    .strength(2.5f, 9f).sounds(BlockSoundGroup.ANCIENT_DEBRIS)));
+
+    public static final Block METEOREISEN = registrieren("meteoreisen", new Block(
+            AbstractBlock.Settings.create().mapColor(MapColor.IRON_GRAY).requiresTool()
+                    .strength(5f, 12f).sounds(BlockSoundGroup.METAL)));
+
+    public static final Block VERKOHLTER_STAMM = registrieren("verkohlter_stamm", new PillarBlock(
+            AbstractBlock.Settings.create().mapColor(MapColor.BLACK).strength(1.0f).sounds(BlockSoundGroup.WOOD)));
+
+    public static final Block VERBRANNTE_ERDE = registrieren("verbrannte_erde", new Block(
+            AbstractBlock.Settings.create().mapColor(MapColor.BROWN).strength(0.5f).sounds(BlockSoundGroup.ROOTED_DIRT)));
+
+    public static final Block FLUGSAND = registrieren("flugsand", new AscheSchichtBlock(
+            AbstractBlock.Settings.create().mapColor(MapColor.PALE_YELLOW).replaceable().notSolid().strength(0.1f)
+                    .sounds(BlockSoundGroup.SAND)
+                    .blockVision((state, world, pos) -> state.get(SnowBlock.LAYERS) >= 8)
+                    .pistonBehavior(PistonBehavior.DESTROY)));
+
+    public static final Block HAGELEIS = registrieren("hageleis", new Block(
+            AbstractBlock.Settings.create().mapColor(MapColor.PALE_PURPLE).strength(0.5f).slipperiness(0.98f)
+                    .sounds(BlockSoundGroup.GLASS)));
+
     private ModBloecke() {}
 
     private static Block registrieren(String name, Block block) {
@@ -63,6 +88,12 @@ public final class ModBloecke {
             eintraege.add(BIMSSTEIN);
             eintraege.add(VULKANASCHE);
             eintraege.add(VULKANASCHE_BLOCK);
+            eintraege.add(METEORITENGESTEIN);
+            eintraege.add(METEOREISEN);
+            eintraege.add(VERKOHLTER_STAMM);
+            eintraege.add(VERBRANNTE_ERDE);
+            eintraege.add(FLUGSAND);
+            eintraege.add(HAGELEIS);
         });
     }
 }

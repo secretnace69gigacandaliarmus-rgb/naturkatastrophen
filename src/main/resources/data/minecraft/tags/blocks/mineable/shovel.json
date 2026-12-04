@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "naturkatastrophen:vulkanasche",
-    "naturkatastrophen:vulkanasche_block"
+    "naturkatastrophen:vulkanasche_block",
+    "naturkatastrophen:flugsand",
+    "naturkatastrophen:verbrannte_erde"
   ]
 }

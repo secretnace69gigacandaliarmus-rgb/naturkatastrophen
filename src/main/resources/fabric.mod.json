@@ -3,19 +3,28 @@
   "id": "naturkatastrophen",
   "version": "${version}",
   "name": "Naturkatastrophen",
-  "description": "Realistische Tornados, Tsunamis, Erdbeben und Vulkane mit eigenen Grafiken, Partikeln und Sounds. Muss auf Client und Server installiert sein.",
-  "authors": ["NaceDev"],
+  "description": "15 realistische Naturkatastrophen mit eigenem Wetter: Tornados (5 Formen), Feuerwirbel, Hurrikan, Superzelle, Hagel, Blizzard, Sandsturm, Waldbrand, Tsunami, Sturzflut, Erdbeben, Erdfall, Bergsturz, Vulkan und Meteoriten. Muss auf Client und Server installiert sein.",
+  "authors": [
+    "NaceDev"
+  ],
   "license": "MIT",
   "icon": "assets/naturkatastrophen/icon.png",
   "environment": "*",
   "entrypoints": {
-    "main": ["de.naturkatastrophen.Naturkatastrophen"],
-    "client": ["de.naturkatastrophen.client.NaturkatastrophenClient"]
+    "main": [
+      "de.naturkatastrophen.Naturkatastrophen"
+    ],
+    "client": [
+      "de.naturkatastrophen.client.NaturkatastrophenClient"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.15.0",
     "minecraft": "~1.20.1",
     "java": ">=17",
     "fabric-api": "*"
-  }
+  },
+  "mixins": [
+    "naturkatastrophen.mixins.json"
+  ]
 }

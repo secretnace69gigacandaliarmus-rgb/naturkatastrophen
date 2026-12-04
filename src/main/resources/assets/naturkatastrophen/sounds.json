@@ -43,5 +43,122 @@
         "stream": true
       }
     ]
+  },
+  "wind": {
+    "subtitle": "subtitles.naturkatastrophen.wind",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:wind",
+        "stream": true
+      }
+    ]
+  },
+  "starkregen": {
+    "subtitle": "subtitles.naturkatastrophen.starkregen",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:starkregen",
+        "stream": true
+      }
+    ]
+  },
+  "hagel": {
+    "subtitle": "subtitles.naturkatastrophen.hagel",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:hagel",
+        "stream": true
+      }
+    ]
+  },
+  "schneesturm": {
+    "subtitle": "subtitles.naturkatastrophen.schneesturm",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:schneesturm",
+        "stream": true
+      }
+    ]
+  },
+  "sandsturm": {
+    "subtitle": "subtitles.naturkatastrophen.sandsturm",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:sandsturm",
+        "stream": true
+      }
+    ]
+  },
+  "feuer": {
+    "subtitle": "subtitles.naturkatastrophen.feuer",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:feuer",
+        "stream": true
+      }
+    ]
+  },
+  "sirene": {
+    "subtitle": "subtitles.naturkatastrophen.sirene",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:sirene",
+        "stream": true
+      }
+    ]
+  },
+  "donner": {
+    "subtitle": "subtitles.naturkatastrophen.donner",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:donner",
+        "stream": true
+      }
+    ]
+  },
+  "meteor_flug": {
+    "subtitle": "subtitles.naturkatastrophen.meteor_flug",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:meteor_flug",
+        "stream": true
+      }
+    ]
+  },
+  "meteor_einschlag": {
+    "subtitle": "subtitles.naturkatastrophen.meteor_einschlag",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:meteor_einschlag",
+        "stream": true
+      }
+    ]
+  },
+  "lawine": {
+    "subtitle": "subtitles.naturkatastrophen.lawine",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:lawine",
+        "stream": true
+      }
+    ]
+  },
+  "erdfall": {
+    "subtitle": "subtitles.naturkatastrophen.erdfall",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:erdfall",
+        "stream": true
+      }
+    ]
+  },
+  "hurrikan": {
+    "subtitle": "subtitles.naturkatastrophen.hurrikan",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:hurrikan",
+        "stream": true
+      }
+    ]
   }
 }

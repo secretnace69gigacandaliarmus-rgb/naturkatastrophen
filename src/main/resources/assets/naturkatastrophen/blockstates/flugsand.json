@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "layers=1": {
+      "model": "naturkatastrophen:block/flugsand_hoehe2"
+    },
+    "layers=2": {
+      "model": "naturkatastrophen:block/flugsand_hoehe4"
+    },
+    "layers=3": {
+      "model": "naturkatastrophen:block/flugsand_hoehe6"
+    },
+    "layers=4": {
+      "model": "naturkatastrophen:block/flugsand_hoehe8"
+    },
+    "layers=5": {
+      "model": "naturkatastrophen:block/flugsand_hoehe10"
+    },
+    "layers=6": {
+      "model": "naturkatastrophen:block/flugsand_hoehe12"
+    },
+    "layers=7": {
+      "model": "naturkatastrophen:block/flugsand_hoehe14"
+    },
+    "layers=8": {
+      "model": "naturkatastrophen:block/flugsand_voll"
+    }
+  }
+}

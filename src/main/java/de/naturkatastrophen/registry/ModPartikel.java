@@ -30,6 +30,21 @@ public final class ModPartikel {
     /** Kleine Truemmerteile, die um den Tornado kreisen. */
     public static final DefaultParticleType TRUEMMER = registrieren("truemmer");
 
+    /** Herumwirbelndes Laub im Sturm. */
+    public static final DefaultParticleType BLATT = registrieren("blatt");
+    /** Fliehende Voegel (Schwaerme). */
+    public static final DefaultParticleType VOGEL = registrieren("vogel");
+    /** Eissplitter von zerspringendem Hagel. */
+    public static final DefaultParticleType EISSPLITTER = registrieren("eissplitter");
+    /** Weisse Schneestaubwolke (Lawine, Blizzard). */
+    public static final DefaultParticleType SCHNEESTAUB = registrieren("schneestaub");
+    /** Grosse Rauchwolke von Braenden. */
+    public static final DefaultParticleType RAUCHSAEULE = registrieren("rauchsaeule");
+    /** Regentropfen-Spritzer am Boden. */
+    public static final DefaultParticleType SPRITZER = registrieren("spritzer");
+    /** Leuchtende Flamme (Feuerwirbel, Waldbrand, Meteor). */
+    public static final DefaultParticleType FLAMME = registrieren("flamme");
+
     private ModPartikel() {}
 
     private static DefaultParticleType registrieren(String name) {
