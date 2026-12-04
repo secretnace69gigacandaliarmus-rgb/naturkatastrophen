@@ -68,8 +68,8 @@ public class Tsunami extends Katastrophe {
     private int restEntfernt;
 
     // Vorher-Zustand: welche Stellen waren Luft, bevor die Welle kam (je Querreihe ein Bitfeld)
-    private static final int RAND = 4;
-    private final BitSet[] vorher = new BitSet[ENDE + 8 - START];
+    private static final int RAND = 10;
+    private final BitSet[] vorher = new BitSet[ENDE + 16 - START];
     private int naechsteAufnahme = START - 2;
     private final int maxVersatz;
 
@@ -128,7 +128,7 @@ public class Tsunami extends Katastrophe {
     protected void tickIntern() {
         front += TEMPO;
         // Querreihen vor der Welle aufnehmen, bevor Wasser hineinkommt
-        int bis = Math.min(ENDE + 4, MathHelper.floor(front) + maxVersatz + 3);
+        int bis = Math.min(ENDE + 12, MathHelper.floor(front) + maxVersatz + 3);
         while (naechsteAufnahme <= bis) aufnehmen(naechsteAufnahme++);
         boolean nochAktiv = false;
 
@@ -225,7 +225,7 @@ public class Tsunami extends Katastrophe {
     }
 
     private void schlussreinigung() {
-        while (aufgeraeumt < ENDE + 4) aufraeumen(++aufgeraeumt);
+        while (aufgeraeumt < ENDE + 12) aufraeumen(++aufgeraeumt);
         Naturkatastrophen.LOGGER.info("TSUNAMI beendet: {} Wasserbloecke gesetzt, {} verirrte Wasserbloecke entfernt",
                 gesetztGesamt, restEntfernt);
     }
