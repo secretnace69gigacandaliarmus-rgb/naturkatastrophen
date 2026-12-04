@@ -11,10 +11,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Automatischer Test fuer GitHub: nur aktiv mit -Dnaturkatastrophen.selbsttest=true.
- * Startet alle 15 Katastrophen (in drei Wellen) nahe dem Spawn, laesst sie laufen und beendet den Server.
+ * Startet alle 30 Katastrophen (in fuenf Wellen) nahe dem Spawn, laesst sie laufen und beendet den Server.
  */
 public final class Selbsttest {
-    private static final int DAUER = 5600;
+    private static final int DAUER = 9800;
     private static int tick;
     private static long startZeit;
 
@@ -60,6 +60,25 @@ public final class Selbsttest {
             starte(world, Typ.FEUERWIRBEL, s.add(70, 0, 40), null);
             starte(world, Typ.METEOR, s.add(-90, 0, 90), "schauer");
             starte(world, Typ.TORNADO, s.add(-70, 0, 0), "seil");
+        }
+        if (tick == 4800) {
+            starte(world, Typ.RIESENMETEOR, s, null);
+            starte(world, Typ.ALIENS, s.add(40, 0, 0), null);
+            starte(world, Typ.ZOMBIES, s.add(-40, 0, 0), null);
+            starte(world, Typ.SCHWARZES_LOCH, s.add(0, 0, 60), null);
+            starte(world, Typ.SONNENSTURM, s, null);
+            starte(world, Typ.SAEUREREGEN, s.add(20, 0, 20), null);
+            starte(world, Typ.EISSTURM, s.add(-20, 0, -20), null);
+            starte(world, Typ.HEUSCHRECKEN, s.add(10, 0, -40), null);
+        }
+        if (tick == 6600) {
+            starte(world, Typ.SONNENEXPLOSION, s, null);
+            starte(world, Typ.HITZEWELLE, s.add(30, 0, 0), null);
+            starte(world, Typ.SPALTENERUPTION, s.add(-30, 0, 30), null);
+            starte(world, Typ.KUGELBLITZE, s.add(0, 0, -30), null);
+            starte(world, Typ.SCHWERKRAFT, s.add(50, 0, 50), null);
+            starte(world, Typ.TORNADO_AUSBRUCH, s, null);
+            starte(world, Typ.DERECHO, s.add(-50, 0, -50), null);
         }
         if (tick % 400 == 0) {
             StringBuilder sb = new StringBuilder();

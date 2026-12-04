@@ -18,8 +18,8 @@ import net.minecraft.world.World;
  */
 public class TornadoEntity extends Entity {
     /** Tornado-Formen. */
-    public static final int SEIL = 0, KEGEL = 1, KEIL = 2, MEHRFACH = 3, WASSERHOSE = 4, FEUER = 5;
-    public static final String[] FORM_NAMEN = {"seil", "kegel", "keil", "mehrfach", "wasserhose", "feuer"};
+    public static final int SEIL = 0, KEGEL = 1, KEIL = 2, MEHRFACH = 3, WASSERHOSE = 4, FEUER = 5, STAUBTEUFEL = 6;
+    public static final String[] FORM_NAMEN = {"seil", "kegel", "keil", "mehrfach", "wasserhose", "feuer", "staubteufel"};
 
     private static final TrackedData<Float> STAERKE =
             DataTracker.registerData(TornadoEntity.class, TrackedDataHandlerRegistry.FLOAT);
@@ -43,11 +43,13 @@ public class TornadoEntity extends Entity {
 
     public static float hoehe(int form) {
         return switch (form) {
-            case SEIL -> 62f;
-            case KEIL -> 46f;
-            case FEUER -> 38f;
-            case WASSERHOSE -> 55f;
-            default -> 52f;
+            case SEIL -> 96f;
+            case KEIL -> 82f;
+            case MEHRFACH -> 86f;
+            case FEUER -> 44f;
+            case WASSERHOSE -> 80f;
+            case STAUBTEUFEL -> 34f;
+            default -> 88f;
         };
     }
 
@@ -60,6 +62,7 @@ public class TornadoEntity extends Entity {
             case MEHRFACH -> { unten = 3.5f + 5f * staerke; oben = 10f + 9f * staerke; exponent = 1.8f; }
             case WASSERHOSE -> { unten = 0.6f + 0.8f * staerke; oben = 3.5f + 3f * staerke; exponent = 3.0f; }
             case FEUER -> { unten = 0.9f + 1.6f * staerke; oben = 4f + 4f * staerke; exponent = 2.0f; }
+            case STAUBTEUFEL -> { unten = 0.8f + 1.2f * staerke; oben = 3f + 4f * staerke; exponent = 1.6f; }
             default -> { unten = 0.8f + 2.2f * staerke; oben = 6.5f + 8.5f * staerke; exponent = 2.4f; }
         }
         float tt = MathHelper.clamp(t, 0f, 1f);
@@ -73,6 +76,7 @@ public class TornadoEntity extends Entity {
             case KEIL -> 1.0f;
             case MEHRFACH -> 1.5f;
             case FEUER -> 2.0f;
+            case STAUBTEUFEL -> 3.0f;
             default -> 2.6f;
         };
     }

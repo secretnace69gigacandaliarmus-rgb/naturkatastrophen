@@ -72,6 +72,9 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
             case TornadoEntity.WASSERHOSE -> new Huelle[]{
                     new Huelle(0.85f, 0.9f, 0.74f, 0.78f, 0.84f, 0.07f, 2, 1f),
                     new Huelle(1.35f, 0.4f, 0.84f, 0.87f, 0.92f, 0.05f, 2, 1f)};
+            case TornadoEntity.STAUBTEUFEL -> new Huelle[]{
+                    new Huelle(0.9f, 0.62f, 0.74f, 0.60f, 0.44f, 0.06f, 2, 1f),
+                    new Huelle(1.35f, 0.3f, 0.80f, 0.67f, 0.50f, 0.045f, 2, 1f)};
             case TornadoEntity.FEUER -> new Huelle[]{
                     new Huelle(1.3f, 0.22f, 0.24f, 0.21f, 0.2f, 0.03f, 2, 1f)};
             default -> new Huelle[]{
@@ -136,7 +139,7 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
         }
 
         if (unten < 0.05f) staubkragen(vertexConsumers, pos, nrm, zeit, s, form, g, light);
-        if (form != TornadoEntity.FEUER) { // ein Feuerwirbel haengt nicht an einer Gewitterwolke
+        if (form != TornadoEntity.FEUER && form != TornadoEntity.STAUBTEUFEL) { // Feuerwirbel und Staubteufel haengen nicht an einer Gewitterwolke
             VertexConsumer dc = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucent(DECKE));
             double tornadoY = MathHelper.lerp(tickDelta, entity.prevY, entity.getY());
             wolkendecke(dc, pos, zeit, s, form, g, hoehe, tornadoY, this.dispatcher.camera.getPos().y, light);
@@ -201,6 +204,7 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
         } else {
             vc = vcp.getBuffer(RenderLayer.getEntityTranslucent(TRICHTER));
             if (form == TornadoEntity.WASSERHOSE) { cr = 0.9f; cg = 0.93f; cb = 0.97f; }
+            else if (form == TornadoEntity.STAUBTEUFEL) { cr = 0.78f; cg = 0.64f; cb = 0.46f; }
             else { cr = 0.50f; cg = 0.44f; cb = 0.37f; }
         }
         int ringe = 6;

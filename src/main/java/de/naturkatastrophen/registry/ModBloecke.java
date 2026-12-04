@@ -6,6 +6,9 @@ import de.naturkatastrophen.block.GluehendesLavagesteinBlock;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
+import net.minecraft.block.CarpetBlock;
+import net.minecraft.block.LeavesBlock;
+import de.naturkatastrophen.block.EiszapfenBlock;
 import net.minecraft.block.MapColor;
 import net.minecraft.block.PillarBlock;
 import net.minecraft.block.SnowBlock;
@@ -71,6 +74,33 @@ public final class ModBloecke {
             AbstractBlock.Settings.create().mapColor(MapColor.PALE_PURPLE).strength(0.5f).slipperiness(0.98f)
                     .sounds(BlockSoundGroup.GLASS)));
 
+    public static final Block ALIENLEGIERUNG = registrieren("alienlegierung", new Block(
+            AbstractBlock.Settings.create().mapColor(MapColor.EMERALD_GREEN).requiresTool()
+                    .strength(6f, 20f).sounds(BlockSoundGroup.NETHERITE).luminance(state -> 6)));
+
+    public static final Block FAULGEROELL = registrieren("faulgeroell", new Block(
+            AbstractBlock.Settings.create().mapColor(MapColor.DARK_GREEN).strength(1.1f, 3f)
+                    .sounds(BlockSoundGroup.NETHERRACK)));
+
+    public static final Block GLATTEIS = registrieren("glatteis", new CarpetBlock(
+            AbstractBlock.Settings.create().mapColor(MapColor.PALE_PURPLE).strength(0.2f).slipperiness(0.989f)
+                    .nonOpaque().sounds(BlockSoundGroup.GLASS).pistonBehavior(PistonBehavior.DESTROY)));
+
+    public static final Block EISZAPFEN = registrieren("eiszapfen", new EiszapfenBlock(
+            AbstractBlock.Settings.create().mapColor(MapColor.PALE_PURPLE).strength(0.3f).nonOpaque().noCollision()
+                    .sounds(BlockSoundGroup.GLASS).pistonBehavior(PistonBehavior.DESTROY)));
+
+    public static final Block VERDORRTES_GRAS = registrieren("verdorrtes_gras", new Block(
+            AbstractBlock.Settings.create().mapColor(MapColor.TERRACOTTA_YELLOW).strength(0.6f)
+                    .sounds(BlockSoundGroup.GRASS)));
+
+    public static final Block VERDORRTES_LAUB = registrieren("verdorrtes_laub", new LeavesBlock(
+            AbstractBlock.Settings.create().mapColor(MapColor.TERRACOTTA_BROWN).strength(0.2f).ticksRandomly()
+                    .sounds(BlockSoundGroup.GRASS).nonOpaque().burnable()
+                    .allowsSpawning((state, world, pos, type) -> false)
+                    .suffocates((state, world, pos) -> false).blockVision((state, world, pos) -> false)
+                    .pistonBehavior(PistonBehavior.DESTROY).solidBlock((state, world, pos) -> false)));
+
     private ModBloecke() {}
 
     private static Block registrieren(String name, Block block) {
@@ -81,6 +111,8 @@ public final class ModBloecke {
     }
 
     public static void init() {
+        net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance().add(VERDORRTES_LAUB, 60, 100);
+        net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance().add(VERKOHLTER_STAMM, 5, 5);
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.NATURAL).register(eintraege -> {
             eintraege.add(VULKANGESTEIN);
             eintraege.add(LAVAGESTEIN);
@@ -94,6 +126,12 @@ public final class ModBloecke {
             eintraege.add(VERBRANNTE_ERDE);
             eintraege.add(FLUGSAND);
             eintraege.add(HAGELEIS);
+            eintraege.add(ALIENLEGIERUNG);
+            eintraege.add(FAULGEROELL);
+            eintraege.add(GLATTEIS);
+            eintraege.add(EISZAPFEN);
+            eintraege.add(VERDORRTES_GRAS);
+            eintraege.add(VERDORRTES_LAUB);
         });
     }
 }

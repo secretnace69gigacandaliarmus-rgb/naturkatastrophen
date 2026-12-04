@@ -44,6 +44,18 @@ public final class ModPartikel {
     public static final DefaultParticleType SPRITZER = registrieren("spritzer");
     /** Leuchtende Flamme (Feuerwirbel, Waldbrand, Meteor). */
     public static final DefaultParticleType FLAMME = registrieren("flamme");
+    /** Heuschrecke im Schwarm. */
+    public static final DefaultParticleType HEUSCHRECKE = registrieren("heuschrecke");
+    /** Gluehender Lavatropfen (Lavafontaene). */
+    public static final DefaultParticleType LAVATROPFEN = registrieren("lavatropfen");
+    /** Elektrischer Funke (Kugelblitz, Sonnensturm, Laser). */
+    public static final DefaultParticleType FUNKE = registrieren("funke");
+    /** Gruenes Leuchten im Traktorstrahl der Aliens. */
+    public static final DefaultParticleType STRAHL = registrieren("strahl");
+    /** Violettes Flimmern der Schwerkraftanomalie. */
+    public static final DefaultParticleType ANOMALIE = registrieren("anomalie");
+    /** Grosser Feuerball (Druckwelle, Explosionen). */
+    public static final DefaultParticleType FEUERBALL = registrieren("feuerball");
 
     private ModPartikel() {}
 

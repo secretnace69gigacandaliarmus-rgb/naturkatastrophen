@@ -28,14 +28,14 @@ public final class WetterRenderer {
     private static final Identifier WOLKEN = id("sturmwolken");
     private static final Identifier STAUBWAND = id("staubwand");
     private static final Identifier VORHANG = id("regenvorhang");
-    private static final Identifier[] NIEDERSCHLAG = {null, id("regen"), id("hagel"), id("schnee"), id("sand"), id("asche")};
+    private static final Identifier[] NIEDERSCHLAG = {null, id("regen"), id("hagel"), id("schnee"), id("sand"), id("asche"), id("regen")};
     // je Art: Fallgeschwindigkeit der Textur, Schraeglage durch Wind, Alpha, seitliches Treiben, Farbe
-    private static final float[] FALL = {0, 0.09f, 0.16f, 0.010f, 0.004f, 0.008f};
-    private static final float[] SCHRAEG = {0, 1.6f, 0.9f, 4.0f, 6.0f, 2.0f};
-    private static final float[] ALPHA = {0, 0.34f, 0.5f, 0.6f, 0.45f, 0.3f};
+    private static final float[] FALL = {0, 0.09f, 0.16f, 0.010f, 0.004f, 0.008f, 0.09f};
+    private static final float[] SCHRAEG = {0, 1.6f, 0.9f, 4.0f, 6.0f, 2.0f, 1.6f};
+    private static final float[] ALPHA = {0, 0.34f, 0.5f, 0.6f, 0.45f, 0.3f, 0.42f};
     // Anteil der Saeulen, in denen es sichtbar faellt (Grundwert, Zuwachs mit der Staerke)
-    private static final float[] DICHTE = {0, 0.25f, 0.3f, 0.45f, 0.5f, 0.25f};
-    private static final float[] TREIBEN = {0, 0, 0, 0.03f, 0.07f, 0.01f};
+    private static final float[] DICHTE = {0, 0.25f, 0.3f, 0.45f, 0.5f, 0.25f, 0.3f};
+    private static final float[] TREIBEN = {0, 0, 0, 0.03f, 0.07f, 0.01f, 0};
     private static final int HIMMEL_LICHT = 15 << 20;
 
     private WetterRenderer() {}
@@ -68,6 +68,8 @@ public final class WetterRenderer {
             RenderSystem.setShaderFogEnd(Math.max(nebelEnde, 900f));
         }
         waende(m, k, zeit);
+        HimmelsEffekte.render(m, k, zeit, world, ctx.tickDelta());
+        RenderSystem.setShader(GameRenderer::getParticleProgram);
         RenderSystem.setShaderFogStart(nebelStart);
         RenderSystem.setShaderFogEnd(nebelEnde);
         niederschlag(m, k, zeit, world);
@@ -88,14 +90,14 @@ public final class WetterRenderer {
     private static void decken(Matrix4f m, Vec3d k, float zeit) {
         boolean etwas = false;
         for (WetterClient.Zelle z : WetterClient.zellen()) {
-            if (WetterOptik.von(z.typ).hatDecke() && z.staerke > 0.01f) etwas = true;
+            if (WetterOptik.fuer(z.typ, z.extra).hatDecke() && z.staerke > 0.01f) etwas = true;
         }
         if (!etwas) return;
         RenderSystem.setShaderTexture(0, WOLKEN);
         BufferBuilder bb = Tessellator.getInstance().getBuffer();
         bb.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
         for (WetterClient.Zelle z : WetterClient.zellen()) {
-            WetterOptik o = WetterOptik.von(z.typ);
+            WetterOptik o = WetterOptik.fuer(z.typ, z.extra);
             if (!o.hatDecke() || z.staerke <= 0.01f) continue;
             for (int lage = 0; lage < 2; lage++) deckeLage(bb, m, k, z, o, zeit, lage);
         }
@@ -233,7 +235,7 @@ public final class WetterRenderer {
         float profil = MathHelper.cos(q * (float) Math.PI / 2);
         profil *= profil;
         float a = 0.5f * staerke * naehe * profil * (0.75f + 0.25f * t) * (1 - glatt(0.9f, 1f, t) * 0.5f);
-        float tu = u * breite / 10f + phase * 3, tv = y / 14f - zeit * 0.035f;
+        float tu = u * breite / 10f + phase * 3, tv = y / 14f + zeit * 0.035f;
         bb.vertex(m, (float) (x - k.x), y - (float) k.y, (float) (z - k.z)).texture(tu, tv)
                 .color(hell, hell * 1.02f, hell * 1.05f, a).light(HIMMEL_LICHT).next();
     }
@@ -241,14 +243,19 @@ public final class WetterRenderer {
     // ------------------------------------------------------------ Staubwand (Haboob)
 
     private static void waende(Matrix4f m, Vec3d k, float zeit) {
+        waende(m, k, zeit, WetterTyp.SANDSTURM, STAUBWAND);
+        waende(m, k, zeit, WetterTyp.BOEENWALZE, WOLKEN);
+    }
+
+    private static void waende(Matrix4f m, Vec3d k, float zeit, WetterTyp typ, Identifier textur) {
         boolean etwas = false;
-        for (WetterClient.Zelle z : WetterClient.zellen()) if (z.typ == WetterTyp.SANDSTURM && z.staerke > 0.01f) etwas = true;
+        for (WetterClient.Zelle z : WetterClient.zellen()) if (z.typ == typ && z.staerke > 0.01f) etwas = true;
         if (!etwas) return;
-        RenderSystem.setShaderTexture(0, STAUBWAND);
+        RenderSystem.setShaderTexture(0, textur);
         BufferBuilder bb = Tessellator.getInstance().getBuffer();
         bb.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
         for (WetterClient.Zelle z : WetterClient.zellen()) {
-            if (z.typ != WetterTyp.SANDSTURM || z.staerke <= 0.01f) continue;
+            if (z.typ != typ || z.staerke <= 0.01f) continue;
             double richtung = Math.atan2(z.windZ, z.windX);
             for (int lage = 0; lage < 2; lage++) {
                 float r = z.radius - lage * 14;
@@ -285,8 +292,16 @@ public final class WetterRenderer {
         float u = (float) (s * spanne * 2 * r / 60.0) + lage * 0.31f;
         float v = y / 55f - zeit * 0.0035f;
         float hell = 0.5f + 0.42f * t + (lage == 1 ? 0.08f : 0f);
+        float cr = 0.86f, cg = 0.60f, cb = 0.36f;
+        if (z.typ == WetterTyp.BOEENWALZE) {
+            // Boeenwalze: dunkelblaugrau, unten heller Regenschleier
+            cr = 0.34f + 0.2f * (1 - t);
+            cg = 0.38f + 0.2f * (1 - t);
+            cb = 0.45f + 0.18f * (1 - t);
+            a *= 0.85f + 0.15f * t;
+        }
         bb.vertex(m, (float) (wx - k.x), y - (float) k.y, (float) (wz - k.z)).texture(u, v)
-                .color(0.86f * hell, 0.60f * hell, 0.36f * hell, a).light(HIMMEL_LICHT).next();
+                .color(cr * hell, cg * hell, cb * hell, a).light(HIMMEL_LICHT).next();
     }
 
     // ------------------------------------------------------------ Niederschlag
@@ -326,16 +341,17 @@ public final class WetterRenderer {
                     float versatz = Math.min(h * 0.9f, h * windLaenge * SCHRAEG[art]);
                     double ox = windLaenge > 0.001 ? wx / windLaenge * versatz : 0, oz = windLaenge > 0.001 ? wz / windLaenge * versatz : 0;
                     float tempo = FALL[art] * (0.8f + zufall * 0.5f) * (lage == 0 ? 1f : 1.35f);
-                    float vVersatz = -zeit * tempo + zufall * 3;
+                    // Texturkoordinate waechst nach oben: damit die Tropfen FALLEN, muss der Versatz mit der Zeit wachsen
+                    float vVersatz = zeit * tempo + zufall * 3;
                     float u0 = zufall + zeit * TREIBEN[art] * windLaenge * 3, u1 = u0 + 1;
                     float v0 = yUnten * 0.25f + vVersatz, v1 = yOben * 0.25f + vVersatz;
                     float nah = glatt(1.0f, 4.5f, (float) laenge);
                     float a = ALPHA[art] * n * (1 - d2 / (float) (radius * radius)) * (lage == 0 ? 1f : 0.6f) * (0.2f + 0.8f * nah);
                     pos.set(x, Math.max(top, ky), z);
                     int licht = WorldRenderer.getLightmapCoordinates(world, pos);
-                    float rf = art == WetterOptik.SAND ? 0.95f : art == WetterOptik.ASCHE ? 0.45f : art == WetterOptik.REGEN ? 0.78f : 0.92f;
-                    float gf = art == WetterOptik.SAND ? 0.78f : art == WetterOptik.ASCHE ? 0.43f : art == WetterOptik.REGEN ? 0.80f : 0.94f;
-                    float bf = art == WetterOptik.SAND ? 0.55f : art == WetterOptik.ASCHE ? 0.42f : art == WetterOptik.REGEN ? 0.83f : 0.97f;
+                    float rf = art == WetterOptik.SAEURE ? 0.70f : art == WetterOptik.SAND ? 0.95f : art == WetterOptik.ASCHE ? 0.45f : art == WetterOptik.REGEN ? 0.78f : 0.92f;
+                    float gf = art == WetterOptik.SAEURE ? 0.86f : art == WetterOptik.SAND ? 0.78f : art == WetterOptik.ASCHE ? 0.43f : art == WetterOptik.REGEN ? 0.80f : 0.94f;
+                    float bf = art == WetterOptik.SAEURE ? 0.30f : art == WetterOptik.SAND ? 0.55f : art == WetterOptik.ASCHE ? 0.42f : art == WetterOptik.REGEN ? 0.83f : 0.97f;
                     float yu = (float) (yUnten - k.y), yo = (float) (yOben - k.y);
                     bb.vertex(m, (float) (cx - nx), yu, (float) (cz - nz)).texture(u0, v0).color(rf, gf, bf, a).light(licht).next();
                     bb.vertex(m, (float) (cx + nx), yu, (float) (cz + nz)).texture(u1, v0).color(rf, gf, bf, a).light(licht).next();

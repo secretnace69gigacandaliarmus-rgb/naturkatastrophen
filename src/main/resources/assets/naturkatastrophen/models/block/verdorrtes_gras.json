@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "naturkatastrophen:block/verdorrtes_gras_oben",
+    "side": "naturkatastrophen:block/verdorrtes_gras_seite",
+    "bottom": "naturkatastrophen:block/verdorrte_erde"
+  }
+}

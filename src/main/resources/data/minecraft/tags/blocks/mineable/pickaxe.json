@@ -7,6 +7,10 @@
     "naturkatastrophen:bimsstein",
     "naturkatastrophen:meteoritengestein",
     "naturkatastrophen:meteoreisen",
-    "naturkatastrophen:hageleis"
+    "naturkatastrophen:hageleis",
+    "naturkatastrophen:alienlegierung",
+    "naturkatastrophen:faulgeroell",
+    "naturkatastrophen:glatteis",
+    "naturkatastrophen:eiszapfen"
   ]
 }

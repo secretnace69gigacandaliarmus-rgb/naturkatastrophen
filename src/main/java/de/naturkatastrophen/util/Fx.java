@@ -22,6 +22,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 
@@ -75,6 +76,29 @@ public final class Fx {
                 spieler.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, 140, 0, false, false));
             }
         }
+    }
+
+    /** Greller Lichtblitz auf dem Bildschirm (Einschlag, Explosion). farbe als 0xRRGGBB. */
+    public static void blendung(ServerWorld world, Vec3d mitte, double radius, float staerke, int farbe) {
+        for (ServerPlayerEntity spieler : world.getPlayers()) {
+            double d = Math.sqrt(spieler.squaredDistanceTo(mitte));
+            if (d > radius || !ServerPlayNetworking.canSend(spieler, ModNetz.BLENDUNG)) continue;
+            PacketByteBuf buf = PacketByteBufs.create();
+            buf.writeFloat(staerke * (float) Math.max(0.25, 1 - d / radius));
+            buf.writeInt(farbe);
+            ServerPlayNetworking.send(spieler, ModNetz.BLENDUNG, buf);
+        }
+    }
+
+    /** Ist an dieser Stelle der Himmel zu sehen (also ungeschuetzt im Freien)? */
+    public static boolean imFreien(ServerWorld world, net.minecraft.entity.Entity e) {
+        return world.isSkyVisible(e.getBlockPos().up());
+    }
+
+    /** Waehlt eine Stelle auf der Oberflaeche in der Naehe (fuer Effekte auf dem Land). */
+    public static BlockPos oberflaeche(ServerWorld world, double x, double z) {
+        int bx = MathHelper.floor(x), bz = MathHelper.floor(z);
+        return new BlockPos(bx, world.getTopY(Heightmap.Type.MOTION_BLOCKING, bx, bz) - 1, bz);
     }
 
     /** Unwetterwarnung: grosser Titel auf dem Bildschirm und Sirene. */

@@ -40,6 +40,16 @@ public abstract class Katastrophe {
 
     public abstract Vec3d getPosition();
 
+    /** Titel der Warnung (z. B. mit EF-Stufe beim Tornado). */
+    public String warnTitel() {
+        return getTyp().warnung;
+    }
+
+    /** Ob beim Start automatisch gewarnt wird (manche Katastrophen warnen selbst zu einem spaeteren Zeitpunkt). */
+    public boolean warntSelbst() {
+        return false;
+    }
+
     public void stoppen() {
         beendet = true;
         WetterManager.entfernen(wetter);
@@ -68,6 +78,21 @@ public abstract class Katastrophe {
     protected static void schubsen(Entity e, double vx, double vy, double vz) {
         e.addVelocity(vx, vy, vz);
         e.velocityModified = true;
+    }
+
+    /** Spieler (nicht Zuschauer) im Umkreis. */
+    protected java.util.List<ServerPlayerEntity> spielerNahe(Vec3d p, double r) {
+        return world.getPlayers(sp -> !sp.isSpectator() && sp.squaredDistanceTo(p) < r * r);
+    }
+
+    /** Zufaellige Stelle auf der Oberflaeche (oberster Block) im Umkreis, oder null in ungeladenen Chunks. */
+    @Nullable
+    protected net.minecraft.util.math.BlockPos zufallsOberflaeche(Vec3d um, double r) {
+        double a = random.nextDouble() * Math.PI * 2, d = Math.sqrt(random.nextDouble()) * r;
+        int x = net.minecraft.util.math.MathHelper.floor(um.x + Math.cos(a) * d);
+        int z = net.minecraft.util.math.MathHelper.floor(um.z + Math.sin(a) * d);
+        if (!Fx.geladen(world, x, z)) return null;
+        return new net.minecraft.util.math.BlockPos(x, world.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING, x, z) - 1, z);
     }
 
     /** Vorbote: Vogelschwaerme fliegen von der Gefahr weg. */

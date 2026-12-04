@@ -89,6 +89,22 @@ public final class Demo {
                 case "bergsturz" -> bergsturz();
                 case "vulkan" -> vulkan();
                 case "meteor" -> meteor();
+                case "riesenmeteor" -> riesenmeteor();
+                case "sonnenexplosion" -> sonnenexplosion();
+                case "aliens" -> aliens();
+                case "zombies" -> zombies();
+                case "schwarzesloch" -> schwarzesLoch();
+                case "sonnensturm" -> sonnensturm();
+                case "saeureregen" -> saeureregen();
+                case "eissturm" -> eissturm();
+                case "heuschrecken" -> heuschrecken();
+                case "hitzewelle" -> hitzewelle();
+                case "spalteneruption" -> spalteneruption();
+                case "kugelblitze" -> kugelblitze();
+                case "schwerkraft" -> schwerkraft();
+                case "tornadoausbruch" -> tornadoAusbruch();
+                case "derecho" -> derecho();
+                case "nutella" -> nutella();
                 default -> { }
             }
         }
@@ -810,5 +826,369 @@ public final class Demo {
         warte(200);
         standort(30, 0, 30);
         foto("meteor_11_felder");
+    }
+
+    // ------------------------------------------------------------ Version 4
+
+    /** Kamera an der Basis mit festem Blick (yaw: -90 = Osten, 180 = Norden; pitch negativ = nach oben). */
+    private static void himmel(double hoehe, float yaw, float pitch) {
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> spieler(s).teleport(s.getOverworld(), basis.getX() + 0.5,
+                    freieHoehe(s.getOverworld(), basis, basis.getY() + hoehe), basis.getZ() + 0.5, yaw, pitch));
+            return t > 15;
+        });
+    }
+
+    private static void zeit(long uhrzeit) {
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> s.getOverworld().setTimeOfDay(uhrzeit));
+            return t > 2;
+        });
+    }
+
+    private static void riesenmeteor() {
+        anreise("riesenmeteor", eines(OFFEN), 70, 6000, 190);
+        starten(Typ.RIESENMETEOR);
+        foto("riesenmeteor_0_warnung", true);
+        warte(100);
+        standort(4, 0, Float.NaN);
+        foto("riesenmeteor_1_himmel");
+        warte(90);
+        standort(4, 0, Float.NaN);
+        foto("riesenmeteor_2_naeher");
+        warte(70);
+        standort(4, 0, Float.NaN);
+        foto("riesenmeteor_3_kurz_davor");
+        warte(45);
+        standort(6, 0, -8);
+        foto("riesenmeteor_4_einschlag");
+        warte(40);
+        standort(6, 0, -15);
+        foto("riesenmeteor_5_feuerball");
+        warte(120);
+        standort(10, 0, -20);
+        foto("riesenmeteor_6_pilz");
+        warte(200);
+        kamera(75, 45, 200, -10);
+        foto("riesenmeteor_7_krater");
+        kamera(5, 70, 90, -40);
+        foto("riesenmeteor_8_von_oben");
+    }
+
+    private static void sonnenexplosion() {
+        anreise("sonnenexplosion", eines(OFFEN), 60, 1800, 190);
+        starten(Typ.SONNENEXPLOSION);
+        foto("sonne_0_warnung", true);
+        warte(180);
+        himmel(3, -90f, -30f);
+        foto("sonne_1_schwellen");
+        warte(330);
+        himmel(3, -90f, -30f);
+        foto("sonne_2_riesig");
+        warte(200);
+        himmel(3, -90f, -25f);
+        foto("sonne_3_blitz");
+        warte(180);
+        himmel(3, -60f, 5f);
+        foto("sonne_4_hitze");
+        warte(250);
+        himmel(15, 0f, 15f);
+        foto("sonne_5_verbrannt");
+        warte(600);
+        himmel(3, -90f, -20f);
+        foto("sonne_6_tot");
+        warte(900);
+        himmel(3, -90f, -25f);
+        foto("sonne_7_nebel");
+        warte(400);
+        himmel(3, -90f, -10f);
+        foto("sonne_8_danach");
+    }
+
+    private static void aliens() {
+        anreise("aliens", eines(OFFEN), 60, 7000, 190);
+        starten(Typ.ALIENS);
+        foto("aliens_0_warnung", true);
+        warte(250);
+        standort(3, 0, Float.NaN);
+        foto("aliens_1_mutterschiff");
+        warte(250);
+        standort(3, 0, Float.NaN);
+        foto("aliens_2_ueber_uns");
+        warte(200);
+        kamera(60, 10, 30, 30);
+        foto("aliens_3_seite");
+        warte(150);
+        himmel(3, -90f, 5f);
+        foto("aliens_4_boden");
+        warte(150);
+        kamera(90, 20, 120, 20);
+        foto("aliens_5_strahl");
+        warte(250);
+        kamera(90, 20, 200, 10);
+        foto("aliens_6_spaet");
+    }
+
+    private static void zombies() {
+        anreise("zombies", eines(OFFEN), 60, 14500, 190);
+        starten(Typ.ZOMBIES);
+        foto("zombies_0_warnung", true);
+        warte(160);
+        himmel(3, -90f, 8f);
+        foto("zombies_1_horde");
+        warte(200);
+        himmel(3, 0f, 8f);
+        foto("zombies_2_nah");
+        warte(200);
+        himmel(10, 90f, 25f);
+        foto("zombies_3_von_oben");
+        warte(700);
+        himmel(3, -90f, -25f);
+        foto("zombies_4_hubschrauber");
+        warte(120);
+        himmel(3, 180f, -15f);
+        foto("zombies_5_hubschrauber");
+        warte(200);
+        himmel(3, 90f, 0f);
+        foto("zombies_6_blutmond");
+    }
+
+    private static void schwarzesLoch() {
+        anreise("schwarzesloch", eines(OFFEN), 60, 6000, 190);
+        starten(Typ.SCHWARZES_LOCH);
+        foto("schwarzesloch_0_warnung", true);
+        warte(250);
+        standort(3, 0, Float.NaN);
+        foto("schwarzesloch_1_entsteht");
+        warte(300);
+        kamera(25, 6, 0, 0, 40);
+        foto("schwarzesloch_2_nah");
+        warte(400);
+        kamera(35, 10, 120, 0, 40);
+        foto("schwarzesloch_3_sog");
+        warte(500);
+        kamera(60, 25, 200, 0, 40);
+        foto("schwarzesloch_4_weit");
+        warte(600);
+        kamera(45, 15, 300, 0, 40);
+        foto("schwarzesloch_5_kollaps");
+        warte(250);
+        kamera(40, 30, 60, -5);
+        foto("schwarzesloch_6_danach");
+    }
+
+    private static void sonnensturm() {
+        anreise("sonnensturm", eines(OFFEN), 60, 18000, 190);
+        starten(Typ.SONNENSTURM);
+        foto("sonnensturm_0_warnung", true);
+        warte(200);
+        himmel(3, 180f, -25f);
+        foto("sonnensturm_1_polarlicht");
+        warte(300);
+        himmel(3, 150f, -35f);
+        foto("sonnensturm_2_polarlicht");
+        warte(400);
+        himmel(3, -150f, -15f);
+        foto("sonnensturm_3_horizont");
+    }
+
+    private static void saeureregen() {
+        anreise("saeureregen", b -> b.isIn(BiomeTags.IS_FOREST), 50, 6000, 190);
+        starten(Typ.SAEUREREGEN);
+        foto("saeure_0_warnung", true);
+        warte(300);
+        himmel(3, -90f, 0f);
+        foto("saeure_1_regen");
+        warte(500);
+        himmel(3, 0f, 10f);
+        foto("saeure_2_kahl");
+        warte(700);
+        himmel(12, 90f, 25f);
+        foto("saeure_3_tot");
+    }
+
+    private static void eissturm() {
+        anreise("eissturm", b -> b.isIn(BiomeTags.IS_FOREST), 50, 6000, 190);
+        starten(Typ.EISSTURM);
+        foto("eissturm_0_warnung", true);
+        warte(300);
+        himmel(3, -90f, 5f);
+        foto("eissturm_1_regen");
+        warte(600);
+        himmel(3, 0f, 20f);
+        foto("eissturm_2_glatteis");
+        warte(700);
+        himmel(3, 90f, -5f);
+        foto("eissturm_3_eiszapfen");
+    }
+
+    private static void heuschrecken() {
+        dorf("heuschrecken");
+        starten(Typ.HEUSCHRECKEN);
+        foto("heuschrecken_0_warnung", true);
+        warte(120);
+        standort(3, 0, Float.NaN);
+        foto("heuschrecken_1_schwarm");
+        warte(150);
+        standort(3, 0, 0);
+        foto("heuschrecken_2_naeher");
+        warte(150);
+        himmel(3, -90f, 0f);
+        foto("heuschrecken_3_drin");
+        warte(400);
+        himmel(14, 0f, 30f);
+        foto("heuschrecken_4_kahl");
+    }
+
+    private static void hitzewelle() {
+        anreise("hitzewelle", eines(OFFEN), 60, 6000, 190);
+        starten(Typ.HITZEWELLE);
+        foto("hitze_0_warnung", true);
+        warte(400);
+        himmel(3, -90f, 0f);
+        foto("hitze_1_flimmern");
+        warte(600);
+        himmel(3, 0f, 0f);
+        foto("hitze_2_staubteufel");
+        warte(600);
+        himmel(3, 90f, 0f);
+        foto("hitze_3_staubteufel");
+        warte(800);
+        himmel(12, 180f, 25f);
+        foto("hitze_4_verdorrt");
+    }
+
+    private static void spalteneruption() {
+        anreise("spalteneruption", eines(OFFEN), 60, 6000, 190);
+        starten(Typ.SPALTENERUPTION);
+        foto("spalte_0_warnung", true);
+        warte(120);
+        kamera(40, 12, 30, 0, 30);
+        foto("spalte_1_risse");
+        warte(250);
+        kamera(50, 14, 30, 5, 30);
+        foto("spalte_2_offen");
+        warte(250);
+        kamera(60, 18, 100, 10, 30);
+        foto("spalte_3_fontaenen");
+        zeit(15000);
+        warte(250);
+        kamera(60, 18, 200, 10, 30);
+        foto("spalte_4_nacht");
+        zeit(6000);
+        warte(500);
+        kamera(50, 30, 300, 0, 30);
+        foto("spalte_5_lavafluss");
+        warte(600);
+        kamera(45, 30, 30, 0, 30);
+        foto("spalte_6_erkaltet");
+    }
+
+    private static void kugelblitze() {
+        anreise("kugelblitze", eines(OFFEN), 60, 14000, 190);
+        starten(Typ.KUGELBLITZE);
+        foto("kugelblitze_0_warnung", true);
+        warte(250);
+        himmel(3, -90f, 0f);
+        foto("kugelblitze_1");
+        warte(200);
+        himmel(3, 0f, -5f);
+        foto("kugelblitze_2");
+        warte(250);
+        himmel(3, 90f, -5f);
+        foto("kugelblitze_3");
+    }
+
+    private static void schwerkraft() {
+        anreise("schwerkraft", b -> b.isIn(BiomeTags.IS_FOREST), 50, 6000, 190);
+        starten(Typ.SCHWERKRAFT);
+        foto("schwerkraft_0_warnung", true);
+        warte(300);
+        kamera(45, 12, 30, 10, 30);
+        foto("schwerkraft_1_schweben");
+        warte(280);
+        kamera(50, 15, 90, 18, 30);
+        foto("schwerkraft_2_hoch");
+        warte(200);
+        kamera(50, 15, 150, 20, 10);
+        foto("schwerkraft_3_kurz_davor");
+        warte(60);
+        kamera(50, 15, 150, 8, 10);
+        foto("schwerkraft_4_absturz");
+        warte(200);
+        kamera(40, 25, 220, 0);
+        foto("schwerkraft_5_danach");
+    }
+
+    private static void tornadoAusbruch() {
+        anreise("tornadoausbruch", eines(OFFEN), 80, 6000, 190);
+        starten(Typ.TORNADO_AUSBRUCH);
+        foto("ausbruch_0_warnung", true);
+        warte(450);
+        himmel(4, 90f, 2f);
+        foto("ausbruch_1_erster");
+        warte(400);
+        himmel(25, 90f, 6f);
+        foto("ausbruch_2_mehrere");
+        warte(400);
+        himmel(25, 60f, 6f);
+        foto("ausbruch_3_mehrere");
+        warte(500);
+        himmel(40, 120f, 15f);
+        foto("ausbruch_4_weit");
+    }
+
+    private static void derecho() {
+        anreise("derecho", b -> b.isIn(BiomeTags.IS_FOREST), 50, 6000, 190);
+        starten(Typ.DERECHO);
+        foto("derecho_0_warnung", true);
+        warte(60);
+        standort(5, 0, -6);
+        foto("derecho_1_walze");
+        warte(110);
+        standort(5, 0, -10);
+        foto("derecho_2_naeher");
+        warte(80);
+        standort(5, 0, -12);
+        foto("derecho_3_davor");
+        warte(120);
+        himmel(5, 0f, 0f);
+        foto("derecho_4_drin");
+        warte(500);
+        himmel(16, 90f, 25f);
+        foto("derecho_5_umgeknickt");
+    }
+
+    /** Nutella, Nutellabrot und die Vorahnung im HUD. */
+    private static void nutella() {
+        anreise("nutella", eines(OFFEN), 60, 6000, 190);
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> {
+                ServerWorld w = s.getOverworld();
+                ServerPlayerEntity p = spieler(s);
+                p.changeGameMode(GameMode.CREATIVE);
+                p.getInventory().setStack(0, new net.minecraft.item.ItemStack(de.naturkatastrophen.registry.ModItems.NUTELLA, 3));
+                p.getInventory().setStack(1, new net.minecraft.item.ItemStack(de.naturkatastrophen.registry.ModItems.NUTELLABROT, 5));
+                p.getInventory().setStack(2, new net.minecraft.item.ItemStack(net.minecraft.item.Items.BREAD, 8));
+                p.getInventory().selectedSlot = 1;
+                p.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(de.naturkatastrophen.registry.ModEffekte.VORAHNUNG, 20 * 60 * 6));
+                w.getGameRules().get(ModRegeln.AKTIV).set(true, s);
+                p.teleport(w, basis.getX() + 0.5, basis.getY() + 1, basis.getZ() + 0.5, -90f, 5f);
+            });
+            return t > 80;
+        });
+        foto("nutella_1_vorahnung", true);
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> KatastrophenManager.visionZeigen(spieler(s)));
+            return t > 30;
+        });
+        foto("nutella_2_vision", true);
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> {
+                s.getOverworld().getGameRules().get(ModRegeln.AKTIV).set(false, s);
+                spieler(s).changeGameMode(GameMode.SPECTATOR);
+            });
+            return t > 2;
+        });
     }
 }

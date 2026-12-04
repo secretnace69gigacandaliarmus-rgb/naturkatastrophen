@@ -12,7 +12,10 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
+import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.minecraft.client.render.RenderLayer;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 
 public class NaturkatastrophenClient implements ClientModInitializer {
@@ -22,6 +25,23 @@ public class NaturkatastrophenClient implements ClientModInitializer {
         EntityRendererRegistry.register(ModEntities.LAVABOMBE, LavabombeRenderer::new);
         EntityRendererRegistry.register(ModEntities.METEOR, MeteorRenderer::new);
         EntityRendererRegistry.register(ModEntities.HAGELKORN, HagelkornRenderer::new);
+        EntityRendererRegistry.register(ModEntities.TRUEMMER, TruemmerRenderer::new);
+        EntityRendererRegistry.register(ModEntities.TSUNAMI, TsunamiRenderer::new);
+        EntityRendererRegistry.register(ModEntities.SCHWARZES_LOCH, SchwarzesLochRenderer::new);
+        EntityRendererRegistry.register(ModEntities.KUGELBLITZ, KugelblitzRenderer::new);
+        EntityRendererRegistry.register(ModEntities.MUTTERSCHIFF, MutterschiffRenderer::new);
+        EntityRendererRegistry.register(ModEntities.UFO, UfoRenderer::new);
+        EntityRendererRegistry.register(ModEntities.ALIEN, AlienRenderer::new);
+        EntityRendererRegistry.register(ModEntities.LASER, LaserRenderer::new);
+        EntityRendererRegistry.register(ModEntities.INVASIONS_ZOMBIE, InvasionsZombieRenderer::new);
+        EntityRendererRegistry.register(ModEntities.HUBSCHRAUBER, HubschrauberRenderer::new);
+        EntityModelLayerRegistry.registerModelLayer(de.naturkatastrophen.client.modell.AlienModell.SCHICHT,
+                de.naturkatastrophen.client.modell.AlienModell::daten);
+        EntityModelLayerRegistry.registerModelLayer(de.naturkatastrophen.client.modell.HubschrauberModell.SCHICHT,
+                de.naturkatastrophen.client.modell.HubschrauberModell::daten);
+        BlockRenderLayerMap.INSTANCE.putBlock(de.naturkatastrophen.registry.ModBloecke.GLATTEIS, RenderLayer.getTranslucent());
+        BlockRenderLayerMap.INSTANCE.putBlock(de.naturkatastrophen.registry.ModBloecke.EISZAPFEN, RenderLayer.getTranslucent());
+        BlockRenderLayerMap.INSTANCE.putBlock(de.naturkatastrophen.registry.ModBloecke.VERDORRTES_LAUB, RenderLayer.getCutoutMipped());
 
         ParticleFactoryRegistry p = ParticleFactoryRegistry.getInstance();
         p.register(ModPartikel.STAUB, WolkenPartikel::staub);
@@ -43,6 +63,12 @@ public class NaturkatastrophenClient implements ClientModInitializer {
         p.register(ModPartikel.SPRITZER, sprites -> new KleinPartikel.Fabrik(sprites, KleinPartikel.Art.SPRITZER));
         p.register(ModPartikel.FLAMME, sprites -> new KleinPartikel.Fabrik(sprites, KleinPartikel.Art.FLAMME));
         p.register(ModPartikel.VOGEL, VogelPartikel.Fabrik::new);
+        p.register(ModPartikel.HEUSCHRECKE, sprites -> new KleinPartikel.Fabrik(sprites, KleinPartikel.Art.HEUSCHRECKE));
+        p.register(ModPartikel.LAVATROPFEN, sprites -> new KleinPartikel.Fabrik(sprites, KleinPartikel.Art.LAVATROPFEN));
+        p.register(ModPartikel.FUNKE, sprites -> new KleinPartikel.Fabrik(sprites, KleinPartikel.Art.FUNKE));
+        p.register(ModPartikel.STRAHL, sprites -> new KleinPartikel.Fabrik(sprites, KleinPartikel.Art.STRAHL));
+        p.register(ModPartikel.ANOMALIE, sprites -> new KleinPartikel.Fabrik(sprites, KleinPartikel.Art.ANOMALIE));
+        p.register(ModPartikel.FEUERBALL, WolkenPartikel::feuerball);
         p.register(ModPartikel.TRUEMMER, sprites -> {
             TornadoEffekte.truemmerSprites = sprites;
             return new KleinPartikel.Fabrik(sprites, KleinPartikel.Art.TRUEMMER);
@@ -58,12 +84,15 @@ public class NaturkatastrophenClient implements ClientModInitializer {
 
         WorldRenderEvents.AFTER_TRANSLUCENT.register(WetterRenderer::render);
 
+        HudAnzeige.init();
         Demo.init();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             KameraWackeln.tick(client);
             TornadoEffekte.tick(client);
             WetterClient.tick(client);
+            HudAnzeige.tick(client);
+            de.naturkatastrophen.client.wetter.HimmelsEffekte.tick(client);
         });
     }
 }

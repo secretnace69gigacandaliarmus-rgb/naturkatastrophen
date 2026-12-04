@@ -27,6 +27,19 @@ public final class ModSounds {
     public static final SoundEvent LAWINE = registrieren("lawine");
     public static final SoundEvent ERDFALL = registrieren("erdfall");
     public static final SoundEvent HURRIKAN = registrieren("hurrikan");
+    public static final SoundEvent UFO = registrieren("ufo");
+    public static final SoundEvent LASER = registrieren("laser");
+    public static final SoundEvent MUTTERSCHIFF = registrieren("mutterschiff");
+    public static final SoundEvent HUBSCHRAUBER = registrieren("hubschrauber");
+    public static final SoundEvent SCHWARZES_LOCH = registrieren("schwarzes_loch");
+    public static final SoundEvent KUGELBLITZ = registrieren("kugelblitz");
+    public static final SoundEvent HEUSCHRECKEN = registrieren("heuschrecken");
+    public static final SoundEvent SONNENEXPLOSION = registrieren("sonnenexplosion");
+    public static final SoundEvent DRUCKWELLE = registrieren("druckwelle");
+    public static final SoundEvent EISREGEN = registrieren("eisregen");
+    public static final SoundEvent POLARLICHT = registrieren("polarlicht");
+    public static final SoundEvent HORDE = registrieren("horde");
+    public static final SoundEvent HITZE = registrieren("hitze");
 
     private ModSounds() {}
 

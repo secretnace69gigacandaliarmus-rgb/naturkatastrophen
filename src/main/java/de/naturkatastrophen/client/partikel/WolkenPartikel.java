@@ -137,6 +137,10 @@ public class WolkenPartikel extends SpriteBillboardParticle {
         return new Fabrik(s, 0.33f, 0.30f, 0.28f, 0.9f, 3.0f, 14.0f, 360, 0.985f, 0.004f, 0.002f, 0);
     }
 
+    public static Fabrik feuerball(SpriteProvider s) {
+        return new Fabrik(s, 0.24f, 0.21f, 0.19f, 0.95f, 2.5f, 11.0f, 140, 0.93f, 0.012f, 0f, 45);
+    }
+
     public static Fabrik tornadowolke(SpriteProvider s) {
         return new Fabrik(s, 0.50f, 0.50f, 0.53f, 0.8f, 2.0f, 4.0f, 40, 0.95f, 0.02f, 0f, 0);
     }

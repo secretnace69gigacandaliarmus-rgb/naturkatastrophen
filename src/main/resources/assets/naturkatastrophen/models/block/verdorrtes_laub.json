@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/leaves",
+  "textures": {
+    "all": "naturkatastrophen:block/verdorrtes_laub"
+  }
+}

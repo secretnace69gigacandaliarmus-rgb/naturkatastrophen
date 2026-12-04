@@ -22,6 +22,8 @@ public class Naturkatastrophen implements ModInitializer {
         ModPartikel.init();
         ModSounds.init();
         ModEntities.init();
+        de.naturkatastrophen.registry.ModEffekte.init();
+        de.naturkatastrophen.registry.ModItems.init();
 
         CommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess, environment) -> KatastrophenBefehl.registrieren(dispatcher));
@@ -32,6 +34,6 @@ public class Naturkatastrophen implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> KatastrophenManager.stoppeAlle());
 
         Selbsttest.init();
-        LOGGER.info("Naturkatastrophen geladen: Tornado, Tsunami, Erdbeben, Vulkan");
+        LOGGER.info("Naturkatastrophen geladen: 30 Katastrophen");
     }
 }

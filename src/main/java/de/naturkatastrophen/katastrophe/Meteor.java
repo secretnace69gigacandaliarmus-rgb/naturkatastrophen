@@ -64,11 +64,15 @@ public class Meteor extends Katastrophe {
         super(world);
         this.mitte = ziel;
         if (schauer) {
-            int n = 5 + random.nextInt(5);
+            // ein richtiger Schauer: 20 bis 35 Meteore, mal einzeln, mal in Salven
+            int n = 20 + random.nextInt(16);
+            int t = 20;
             for (int i = 0; i < n; i++) {
-                Vec3d z = ziel.add(random.nextGaussian() * 45, 0, random.nextGaussian() * 45);
-                fluege.add(new Flug(z, 0.35f + random.nextFloat() * 0.35f, i * (40 + random.nextInt(60))));
+                Vec3d z = ziel.add(random.nextGaussian() * 60, 0, random.nextGaussian() * 60);
+                fluege.add(new Flug(z, 0.25f + random.nextFloat() * 0.4f, t));
+                t += random.nextInt(4) == 0 ? 2 + random.nextInt(6) : 12 + random.nextInt(28);
             }
+            Fx.warnung(world, ziel, 300, "METEORITENSCHAUER", "Dutzende Einschläge! In Deckung!");
         } else {
             // ein grosser Meteor: erst ist er ein heller, wachsender Punkt am Himmel, dann rast er herab
             fluege.add(new Flug(ziel, 0.85f + random.nextFloat() * 0.4f, VORLAUF));
@@ -262,6 +266,11 @@ public class Meteor extends Katastrophe {
                 world.setBlockState(q.up(), AbstractFireBlock.getState(world, q.up()));
             }
         }
+    }
+
+    @Override
+    public boolean warntSelbst() {
+        return true;
     }
 
     @Override

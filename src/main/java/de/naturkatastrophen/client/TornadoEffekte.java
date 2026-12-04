@@ -57,6 +57,7 @@ public final class TornadoEffekte {
         float br, bg, bb;
         if (form == TornadoEntity.WASSERHOSE) { br = 0.9f; bg = 0.93f; bb = 0.97f; }
         else if (form == TornadoEntity.FEUER) { br = 0.25f; bg = 0.22f; bb = 0.2f; }
+        else if (form == TornadoEntity.STAUBTEUFEL) { br = 0.76f; bg = 0.63f; bb = 0.45f; }
         else { br = 0.47f; bg = 0.42f; bb = 0.36f; }
         int staub = Math.round((form == TornadoEntity.KEIL ? 14 : 7) * s * menge);
         for (int i = 0; i < staub; i++) {
@@ -71,7 +72,9 @@ public final class TornadoEffekte {
             double h = r.nextDouble() * hoehe * 0.9;
             double radius = t.radius((float) (h / hoehe)) * (1.0 + r.nextDouble() * 0.5);
             float c = form == TornadoEntity.WASSERHOSE ? 0.8f : form == TornadoEntity.FEUER ? 0.2f : 0.5f;
-            pm.addParticle(new WirbelPartikel(world, t, wolkenSprites, radius, h, 0.06f, 30 + r.nextInt(20),
+            if (form == TornadoEntity.STAUBTEUFEL) pm.addParticle(new WirbelPartikel(world, t, wolkenSprites, radius, h, 0.06f,
+                    30 + r.nextInt(20), 1.2f, 3f, 0.78f, 0.65f, 0.47f, 0.4f, true));
+            else pm.addParticle(new WirbelPartikel(world, t, wolkenSprites, radius, h, 0.06f, 30 + r.nextInt(20),
                     1.5f, 3.5f, c, c, c * 1.05f, 0.45f, true));
         }
         // kleine Truemmerteile

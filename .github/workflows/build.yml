@@ -85,6 +85,18 @@ jobs:
             demo: tsunami,sturzflut,erdbeben
           - gruppe: 5
             demo: erdfall,bergsturz,vulkan
+          - gruppe: 6
+            demo: riesenmeteor,schwarzesloch,nutella
+          - gruppe: 7
+            demo: sonnenexplosion,kugelblitze
+          - gruppe: 8
+            demo: aliens,zombies
+          - gruppe: 9
+            demo: sonnensturm,saeureregen,eissturm,heuschrecken
+          - gruppe: 10
+            demo: hitzewelle,spalteneruption,schwerkraft
+          - gruppe: 11
+            demo: tornadoausbruch,derecho
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

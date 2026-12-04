@@ -159,7 +159,7 @@ public final class WetterClient {
             wolkenZiel = Math.max(wolkenZiel, (float) MathHelper.clamp((z.radius + 260 - Math.sqrt(ndx * ndx + ndz * ndz)) / 200, 0, 1) * z.staerke);
             float f = einfluss(z, kamera.x, kamera.z);
             if (f <= 0.001f) continue;
-            WetterOptik o = WetterOptik.von(z.typ);
+            WetterOptik o = WetterOptik.fuer(z.typ, z.extra);
             if (o.niederschlag() != WetterOptik.KEIN) regenZiel = Math.max(regenZiel, f * regenFaktor(z, kamera.x, kamera.z));
             Vec3d w = windVon(z, kamera.x, kamera.z, f);
             wx += w.x;
@@ -250,7 +250,7 @@ public final class WetterClient {
         }
         // Spritzer und Eissplitter am Boden
         int art = niederschlagArt;
-        if ((art == WetterOptik.REGEN || art == WetterOptik.HAGEL) && niederschlag > 0.1f) {
+        if ((art == WetterOptik.REGEN || art == WetterOptik.HAGEL || art == WetterOptik.SAEURE) && niederschlag > 0.1f) {
             for (int i = 0; i < menge(client, (int) (14 * niederschlag)); i++) {
                 int x = MathHelper.floor(k.x + r.nextGaussian() * 9), z = MathHelper.floor(k.z + r.nextGaussian() * 9);
                 int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);

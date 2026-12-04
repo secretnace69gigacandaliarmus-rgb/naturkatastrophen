@@ -10,7 +10,18 @@ public enum WetterTyp {
     SANDSTURM,
     RAUCH,
     ASCHE,
-    STARKREGEN;
+    STARKREGEN,
+    SAEURE,
+    EISREGEN,
+    SCHWARM,
+    HITZE,
+    POLARLICHT,
+    BOEENWALZE,
+    ALIEN,
+    BLUTMOND,
+    SONNE,
+    ANOMALIE,
+    IMPAKT;
 
     public static WetterTyp von(int i) {
         WetterTyp[] alle = values();

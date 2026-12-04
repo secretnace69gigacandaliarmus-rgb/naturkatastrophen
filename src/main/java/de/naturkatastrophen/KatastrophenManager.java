@@ -1,7 +1,22 @@
 package de.naturkatastrophen;
 
 import de.naturkatastrophen.entity.TornadoEntity;
+import de.naturkatastrophen.katastrophe.AlienInvasion;
 import de.naturkatastrophen.katastrophe.Bergsturz;
+import de.naturkatastrophen.katastrophe.Derecho;
+import de.naturkatastrophen.katastrophe.Eissturm;
+import de.naturkatastrophen.katastrophe.Heuschrecken;
+import de.naturkatastrophen.katastrophe.Hitzewelle;
+import de.naturkatastrophen.katastrophe.Kugelblitze;
+import de.naturkatastrophen.katastrophe.Riesenmeteor;
+import de.naturkatastrophen.katastrophe.Saeureregen;
+import de.naturkatastrophen.katastrophe.SchwarzesLoch;
+import de.naturkatastrophen.katastrophe.Schwerkraft;
+import de.naturkatastrophen.katastrophe.Sonnenexplosion;
+import de.naturkatastrophen.katastrophe.Sonnensturm;
+import de.naturkatastrophen.katastrophe.Spalteneruption;
+import de.naturkatastrophen.katastrophe.TornadoAusbruch;
+import de.naturkatastrophen.katastrophe.ZombieInvasion;
 import de.naturkatastrophen.katastrophe.Erdbeben;
 import de.naturkatastrophen.katastrophe.Erdfall;
 import de.naturkatastrophen.katastrophe.Hagelsturm;
@@ -17,7 +32,18 @@ import de.naturkatastrophen.katastrophe.Tsunami;
 import de.naturkatastrophen.katastrophe.Typ;
 import de.naturkatastrophen.katastrophe.Vulkan;
 import de.naturkatastrophen.katastrophe.Waldbrand;
+import de.naturkatastrophen.physik.Kraftfelder;
+import de.naturkatastrophen.registry.ModEffekte;
+import de.naturkatastrophen.registry.ModNetz;
 import de.naturkatastrophen.util.Fx;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.packet.s2c.play.SubtitleS2CPacket;
+import net.minecraft.network.packet.s2c.play.TitleFadeS2CPacket;
+import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import de.naturkatastrophen.wetter.WetterManager;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -47,9 +73,17 @@ import org.jetbrains.annotations.Nullable;
 
 /** Verwaltet laufende Katastrophen und loest zufaellige, zum Gelaende passende Ereignisse aus. */
 public final class KatastrophenManager {
-    private static final int MAX_AKTIV = 16;
+    private static final int MAX_AKTIV = 24;
     private static final List<Katastrophe> AKTIV = new ArrayList<>();
-    private static final Map<RegistryKey<World>, Integer> COUNTDOWN = new HashMap<>();
+    /** Geplante naechste Zufallskatastrophe je Welt (fuer die Vorahnung schon im Voraus festgelegt). */
+    private static final class Plan {
+        int rest = -1;
+        @Nullable Typ typ;
+        @Nullable Typ letzter;
+    }
+
+    private static final Map<RegistryKey<World>, Plan> PLAENE = new HashMap<>();
+    private static int takt;
 
     private KatastrophenManager() {}
 
@@ -65,12 +99,18 @@ public final class KatastrophenManager {
         AKTIV.removeIf(Katastrophe::istBeendet);
         WetterManager.tick(server);
         for (ServerWorld world : server.getWorlds()) zufallsEreignisse(world);
+        if (++takt % 20 == 0) vorahnungSenden(server);
     }
 
     /** Fuer Katastrophen, die weitere ausloesen (z. B. Tornado aus einer Superzelle). */
     public static void hinzufuegen(Katastrophe k) {
         if (AKTIV.size() < MAX_AKTIV) AKTIV.add(k);
         else k.stoppen();
+    }
+
+    private static boolean laeuftIn(ServerWorld world) {
+        for (Katastrophe k : AKTIV) if (k.getWorld() == world && !k.istBeendet()) return true;
+        return false;
     }
 
     // ---------------- Zufallsereignisse ----------------
@@ -84,31 +124,71 @@ public final class KatastrophenManager {
 
         int intervall = Math.max(1, regeln.getInt(ModRegeln.INTERVALL)) * 1200;
         Random random = world.getRandom();
-        int rest = COUNTDOWN.getOrDefault(world.getRegistryKey(), -1);
-        // die erste Katastrophe kommt nach 2 bis 4 Minuten
-        if (rest < 0) rest = 2400 + random.nextInt(2400);
-        if (rest > intervall * 2) rest = intervall;
-        rest--;
-        if (rest <= 0) {
-            ServerPlayerEntity ziel = spieler.get(random.nextInt(spieler.size()));
-            Typ typ = zufallsTyp(world, ziel, random);
-            Katastrophe k = starte(world, typ, ziel.getPos(), ziel, false, null);
-            if (k == null) starte(world, Typ.ERDBEBEN, ziel.getPos(), ziel, false, null);
-            rest = (int) (intervall * (0.6 + random.nextDouble() * 0.8));
+        Plan plan = PLAENE.computeIfAbsent(world.getRegistryKey(), k -> new Plan());
+        // die erste Katastrophe kommt nach 1 bis 2 Minuten
+        if (plan.rest < 0) plan.rest = 1200 + random.nextInt(1200);
+        if (plan.rest > intervall * 2) plan.rest = intervall;
+        if (plan.typ == null) plan.typ = zufallsTyp(world, spieler.get(random.nextInt(spieler.size())), random, plan.letzter);
+        // nie zwei zufaellige Katastrophen gleichzeitig: der Countdown laeuft erst weiter, wenn alles vorbei ist
+        if (laeuftIn(world)) return;
+        if (--plan.rest > 0) return;
+
+        ServerPlayerEntity ziel = spieler.get(random.nextInt(spieler.size()));
+        Katastrophe k = starte(world, plan.typ, ziel.getPos(), ziel, false, null);
+        for (int versuch = 0; k == null && versuch < 4; versuch++) {
+            k = starte(world, zufallsTyp(world, ziel, random, plan.letzter), ziel.getPos(), ziel, false, null);
         }
-        COUNTDOWN.put(world.getRegistryKey(), rest);
+        if (k == null) k = starte(world, Typ.ERDBEBEN, ziel.getPos(), ziel, false, null);
+        plan.letzter = k != null ? k.getTyp() : plan.typ;
+        plan.typ = null;
+        plan.rest = (int) (intervall * (0.85 + random.nextDouble() * 0.3));
+    }
+
+    /** Schickt Spielern mit Vorahnung, was als naechstes kommt. */
+    private static void vorahnungSenden(MinecraftServer server) {
+        for (ServerWorld world : server.getWorlds()) {
+            Plan plan = PLAENE.get(world.getRegistryKey());
+            boolean aktiv = world.getGameRules().getBoolean(ModRegeln.AKTIV);
+            for (ServerPlayerEntity sp : world.getPlayers()) {
+                if (!sp.hasStatusEffect(ModEffekte.VORAHNUNG) || !ServerPlayNetworking.canSend(sp, ModNetz.VORAHNUNG)) continue;
+                PacketByteBuf buf = PacketByteBufs.create();
+                buf.writeInt(aktiv && plan != null && plan.typ != null ? plan.typ.ordinal() : -1);
+                buf.writeInt(plan != null ? Math.max(0, plan.rest) : 0);
+                buf.writeBoolean(laeuftIn(world));
+                ServerPlayNetworking.send(sp, ModNetz.VORAHNUNG, buf);
+            }
+        }
+    }
+
+    /** Vision beim Essen des Nutellabrots: grosser Titel mit der naechsten Katastrophe. */
+    public static void visionZeigen(ServerPlayerEntity sp) {
+        ServerWorld world = sp.getServerWorld();
+        Plan plan = PLAENE.get(world.getRegistryKey());
+        String unter;
+        if (!world.getGameRules().getBoolean(ModRegeln.AKTIV)) {
+            unter = "Zufällige Katastrophen sind ausgeschaltet";
+        } else if (plan == null || plan.typ == null) {
+            unter = "Die Zukunft ist noch ungewiss ...";
+        } else {
+            int sek = Math.max(0, plan.rest) / 20;
+            String zeit = String.format("%d:%02d", sek / 60, sek % 60);
+            unter = plan.typ.anzeigename + (laeuftIn(world) ? " – nach der laufenden Katastrophe + " : " in ") + zeit;
+        }
+        sp.networkHandler.sendPacket(new TitleFadeS2CPacket(10, 60, 20));
+        sp.networkHandler.sendPacket(new SubtitleS2CPacket(Text.literal(unter).formatted(Formatting.GOLD)));
+        sp.networkHandler.sendPacket(new TitleS2CPacket(Text.literal("\u2728 VISION \u2728").formatted(Formatting.LIGHT_PURPLE, Formatting.BOLD)));
     }
 
     /** Waehlt eine Katastrophe, die zur Umgebung passt (Wueste: Sandsturm, Schnee: Blizzard, Kueste: Tsunami ...). */
-    private static Typ zufallsTyp(ServerWorld world, ServerPlayerEntity sp, Random random) {
+    private static Typ zufallsTyp(ServerWorld world, ServerPlayerEntity sp, Random random, @Nullable Typ letzter) {
         BlockPos p = sp.getBlockPos();
         RegistryEntry<Biome> biom = world.getBiome(p);
         boolean kalt = biom.value().getTemperature() < 0.15f;
         boolean wueste = biom.matchesKey(BiomeKeys.DESERT) || biom.isIn(BiomeTags.IS_BADLANDS);
-        boolean wald = biom.isIn(BiomeTags.IS_FOREST) || biom.isIn(BiomeTags.IS_TAIGA) || biom.isIn(BiomeTags.IS_JUNGLE)
-                || biom.isIn(BiomeTags.IS_SAVANNA);
+        boolean savanne = biom.isIn(BiomeTags.IS_SAVANNA);
+        boolean wald = biom.isIn(BiomeTags.IS_FOREST) || biom.isIn(BiomeTags.IS_TAIGA) || biom.isIn(BiomeTags.IS_JUNGLE) || savanne;
         boolean berg = biom.isIn(BiomeTags.IS_MOUNTAIN) || biom.isIn(BiomeTags.IS_HILL) || p.getY() > 105;
-        boolean ebene = biom.matchesKey(BiomeKeys.PLAINS) || biom.matchesKey(BiomeKeys.SUNFLOWER_PLAINS) || biom.isIn(BiomeTags.IS_SAVANNA);
+        boolean ebene = biom.matchesKey(BiomeKeys.PLAINS) || biom.matchesKey(BiomeKeys.SUNFLOWER_PLAINS) || savanne;
         boolean meer = findeOzean(world, p) != null;
         boolean fluss = findeWasser(world, p) != null;
 
@@ -116,22 +196,39 @@ public final class KatastrophenManager {
         g.put(Typ.TORNADO, kalt ? 3 : 10 + (ebene ? 8 : 0));
         g.put(Typ.FEUERWIRBEL, kalt ? 0 : 2 + (wald ? 2 : 0));
         g.put(Typ.HURRIKAN, meer && !kalt ? 10 : 1);
-        g.put(Typ.SUPERZELLE, kalt ? 2 : 9 + (ebene ? 4 : 0));
-        g.put(Typ.HAGELSTURM, kalt ? 3 : 7);
+        g.put(Typ.SUPERZELLE, kalt ? 2 : 8 + (ebene ? 4 : 0));
+        g.put(Typ.HAGELSTURM, kalt ? 3 : 6);
         g.put(Typ.SCHNEESTURM, kalt ? 20 : 2);
         g.put(Typ.SANDSTURM, wueste ? 22 : 1);
-        g.put(Typ.WALDBRAND, wald && !kalt ? 13 : (wueste || kalt ? 0 : 2));
-        g.put(Typ.TSUNAMI, meer ? 9 : 0);
-        g.put(Typ.STURZFLUT, fluss ? 11 : (wueste ? 3 : 1));
-        g.put(Typ.ERDBEBEN, 9);
-        g.put(Typ.ERDFALL, 6);
+        g.put(Typ.WALDBRAND, wald && !kalt ? 12 : (wueste || kalt ? 0 : 2));
+        g.put(Typ.TSUNAMI, meer ? 10 : 0);
+        g.put(Typ.STURZFLUT, fluss ? 10 : (wueste ? 3 : 1));
+        g.put(Typ.ERDBEBEN, 8);
+        g.put(Typ.ERDFALL, 5);
         g.put(Typ.BERGSTURZ, berg ? 14 : 1);
-        g.put(Typ.VULKAN, 4);
-        g.put(Typ.METEOR, 5);
+        g.put(Typ.VULKAN, 5);
+        g.put(Typ.METEOR, 6);
+        g.put(Typ.RIESENMETEOR, 3);
+        g.put(Typ.SONNENEXPLOSION, 2);
+        g.put(Typ.ALIENS, 6);
+        g.put(Typ.ZOMBIES, 7);
+        g.put(Typ.SCHWARZES_LOCH, 4);
+        g.put(Typ.SONNENSTURM, 5);
+        g.put(Typ.SAEUREREGEN, 6);
+        g.put(Typ.EISSTURM, kalt ? 12 : 3);
+        g.put(Typ.HEUSCHRECKEN, kalt ? 0 : 5 + (ebene ? 5 : 0));
+        g.put(Typ.HITZEWELLE, kalt ? 0 : (wueste || savanne ? 12 : 4));
+        g.put(Typ.SPALTENERUPTION, 4);
+        g.put(Typ.KUGELBLITZE, 5);
+        g.put(Typ.SCHWERKRAFT, 4);
+        g.put(Typ.TORNADO_AUSBRUCH, kalt ? 0 : (ebene ? 6 : 2));
+        g.put(Typ.DERECHO, kalt ? 1 : 5 + (wald || ebene ? 3 : 0));
+        // nicht zweimal hintereinander dasselbe
+        if (letzter != null && g.get(letzter) != null) g.put(letzter, g.get(letzter) / 5);
 
         int summe = 0;
         for (int w : g.values()) summe += w;
-        int r = random.nextInt(summe);
+        int r = random.nextInt(Math.max(1, summe));
         for (Map.Entry<Typ, Integer> e : g.entrySet()) {
             r -= e.getValue();
             if (r < 0) return e.getKey();
@@ -180,7 +277,12 @@ public final class KatastrophenManager {
                         form = r < 22 ? TornadoEntity.SEIL : r < 55 ? TornadoEntity.KEGEL : r < 80 ? TornadoEntity.KEIL : TornadoEntity.MEHRFACH;
                     }
                 }
-                float groesse = form == TornadoEntity.KEIL ? 1.0f + random.nextFloat() * 0.3f : 0.85f + random.nextFloat() * 0.35f;
+                float groesse = switch (form) {
+                    case TornadoEntity.KEIL -> 1.3f + random.nextFloat() * 0.6f;
+                    case TornadoEntity.MEHRFACH -> 1.1f + random.nextFloat() * 0.4f;
+                    case TornadoEntity.SEIL -> 0.9f + random.nextFloat() * 0.3f;
+                    default -> 0.95f + random.nextFloat() * 0.4f;
+                };
                 Tornado t = new Tornado(world, start, zumSpieler + random.nextGaussian() * 0.2,
                         spieler != null ? spieler.getUuid() : null, form, groesse);
                 if (typ == Typ.FEUERWIRBEL) hinzufuegen(new Waldbrand(world, BlockPos.ofFloored(start)));
@@ -257,11 +359,51 @@ public final class KatastrophenManager {
                 boolean schauer = "schauer".equals(option) || (option == null && !perBefehl && random.nextInt(3) == 0);
                 yield new Meteor(world, ziel, schauer);
             }
+            case RIESENMETEOR -> {
+                double d = perBefehl ? 170 : 170 + random.nextInt(50);
+                int x = MathHelper.floor(pos.x + rx * d), z = MathHelper.floor(pos.z + rz * d);
+                while (d > 90 && !(Fx.geladen(world, x, z) && Fx.geladen(world, x + 50, z + 50) && Fx.geladen(world, x - 50, z - 50))) {
+                    d -= 10;
+                    x = MathHelper.floor(pos.x + rx * d);
+                    z = MathHelper.floor(pos.z + rz * d);
+                }
+                if (!Fx.geladen(world, x, z)) yield null;
+                yield new Riesenmeteor(world, new Vec3d(x + 0.5, Fx.grundY(world, x, z), z + 0.5), pos);
+            }
+            case SONNENEXPLOSION -> new Sonnenexplosion(world, pos);
+            case ALIENS -> new AlienInvasion(world, pos, winkel);
+            case ZOMBIES -> new ZombieInvasion(world, pos);
+            case SCHWARZES_LOCH -> {
+                double d = perBefehl ? 45 : 45 + random.nextInt(20);
+                int x = MathHelper.floor(pos.x + rx * d), z = MathHelper.floor(pos.z + rz * d);
+                if (!Fx.geladen(world, x, z)) yield null;
+                yield new SchwarzesLoch(world, new Vec3d(x + 0.5, Fx.grundY(world, x, z) + 14, z + 0.5));
+            }
+            case SONNENSTURM -> new Sonnensturm(world, pos);
+            case SAEUREREGEN -> new Saeureregen(world, pos, perBefehl ? zumSpieler : winkel);
+            case EISSTURM -> new Eissturm(world, pos);
+            case HEUSCHRECKEN -> new Heuschrecken(world, pos, winkel);
+            case HITZEWELLE -> new Hitzewelle(world, pos);
+            case SPALTENERUPTION -> {
+                double d = perBefehl ? 45 : 45 + random.nextInt(20);
+                int x = MathHelper.floor(pos.x + rx * d), z = MathHelper.floor(pos.z + rz * d);
+                if (!Fx.geladen(world, x + 40, z + 40) || !Fx.geladen(world, x - 40, z - 40)) yield null;
+                yield new Spalteneruption(world, new BlockPos(x, Fx.grundY(world, x, z), z), winkel + Math.PI / 2);
+            }
+            case KUGELBLITZE -> new Kugelblitze(world, pos);
+            case SCHWERKRAFT -> {
+                double d = perBefehl ? 28 : 25 + random.nextInt(12);
+                int x = MathHelper.floor(pos.x + rx * d), z = MathHelper.floor(pos.z + rz * d);
+                if (!Fx.geladen(world, x, z)) yield null;
+                yield new Schwerkraft(world, new BlockPos(x, Fx.grundY(world, x, z), z));
+            }
+            case TORNADO_AUSBRUCH -> new TornadoAusbruch(world, pos, perBefehl ? zumSpieler : winkel);
+            case DERECHO -> new Derecho(world, pos, perBefehl ? zumSpieler : winkel);
         };
 
         if (k == null) return null;
         AKTIV.add(k);
-        if (typ != Typ.METEOR) Fx.warnung(world, pos, 350, typ.warnung, typ.rat);
+        if (!k.warntSelbst()) Fx.warnung(world, pos, 400, k.warnTitel(), typ.rat);
         return k;
     }
 
@@ -376,6 +518,7 @@ public final class KatastrophenManager {
         for (Katastrophe k : new ArrayList<>(AKTIV)) k.stoppen();
         AKTIV.clear();
         WetterManager.alleEntfernen();
+        Kraftfelder.alleEntfernen();
     }
 
     public static int anzahl() {
@@ -389,7 +532,7 @@ public final class KatastrophenManager {
     /** Sofort eine zufaellige, passende Katastrophe beim Spieler ausloesen. */
     @Nullable
     public static Katastrophe zufallJetzt(ServerWorld world, ServerPlayerEntity spieler) {
-        Typ typ = zufallsTyp(world, spieler, world.getRandom());
+        Typ typ = zufallsTyp(world, spieler, world.getRandom(), null);
         Katastrophe k = starte(world, typ, spieler.getPos(), spieler, false, null);
         return k != null ? k : starte(world, Typ.ERDBEBEN, spieler.getPos(), spieler, false, null);
     }

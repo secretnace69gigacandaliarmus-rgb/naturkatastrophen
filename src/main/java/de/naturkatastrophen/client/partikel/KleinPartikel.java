@@ -14,7 +14,7 @@ import net.minecraft.util.math.MathHelper;
 
 /** Kleine Teilchen mit Schwerkraft: Glut, Gischt, Ascheflocken, Truemmer, Laub, Eis, Spritzer, Flammen. */
 public class KleinPartikel extends SpriteBillboardParticle {
-    public enum Art { GLUT, GISCHT, FLOCKE, TRUEMMER, BLATT, EIS, SPRITZER, FLAMME }
+    public enum Art { GLUT, GISCHT, FLOCKE, TRUEMMER, BLATT, EIS, SPRITZER, FLAMME, HEUSCHRECKE, LAVATROPFEN, FUNKE, STRAHL, ANOMALIE }
 
     private final Art art;
     private final float groesse;
@@ -88,6 +88,45 @@ public class KleinPartikel extends SpriteBillboardParticle {
                 collidesWithWorld = false;
                 setColor(1f, 0.9f, 0.5f);
             }
+            case HEUSCHRECKE -> {
+                groesse = 0.07f + random.nextFloat() * 0.05f;
+                maxAge = 60 + random.nextInt(60);
+                gravityStrength = 0f;
+                velocityMultiplier = 0.9f;
+                collidesWithWorld = false;
+                float g = 0.7f + random.nextFloat() * 0.3f;
+                setColor(0.42f * g, 0.36f * g, 0.18f * g);
+            }
+            case LAVATROPFEN -> {
+                groesse = 0.18f + random.nextFloat() * 0.3f;
+                maxAge = 40 + random.nextInt(30);
+                gravityStrength = 1.0f;
+                velocityMultiplier = 0.99f;
+                setColor(1f, 0.6f, 0.15f);
+            }
+            case FUNKE -> {
+                groesse = 0.05f + random.nextFloat() * 0.07f;
+                maxAge = 6 + random.nextInt(10);
+                gravityStrength = 0.2f;
+                velocityMultiplier = 0.9f;
+                setColor(0.75f, 0.9f, 1f);
+            }
+            case STRAHL -> {
+                groesse = 0.1f + random.nextFloat() * 0.15f;
+                maxAge = 20 + random.nextInt(20);
+                gravityStrength = -0.05f;
+                velocityMultiplier = 0.95f;
+                collidesWithWorld = false;
+                setColor(0.45f, 1f, 0.55f);
+            }
+            case ANOMALIE -> {
+                groesse = 0.1f + random.nextFloat() * 0.2f;
+                maxAge = 40 + random.nextInt(40);
+                gravityStrength = 0f;
+                velocityMultiplier = 0.97f;
+                collidesWithWorld = false;
+                setColor(0.75f, 0.45f, 1f);
+            }
             default -> {
                 groesse = 0.1f + random.nextFloat() * 0.18f;
                 maxAge = 50 + random.nextInt(30);
@@ -120,6 +159,34 @@ public class KleinPartikel extends SpriteBillboardParticle {
                 prevAngle = angle;
                 angle += drehung * 0.3f;
             }
+            case HEUSCHRECKE -> {
+                // Zickzackflug wie ein Insekt
+                if (random.nextInt(6) == 0) {
+                    velocityX += (random.nextFloat() - 0.5f) * 0.25f;
+                    velocityY += (random.nextFloat() - 0.5f) * 0.12f;
+                    velocityZ += (random.nextFloat() - 0.5f) * 0.25f;
+                }
+                alpha = Math.min(1f, age / 5f) * (p > 0.85f ? (1 - p) / 0.15f : 1f);
+            }
+            case LAVATROPFEN -> {
+                setColor(1f, MathHelper.lerp(p, 0.65f, 0.25f), MathHelper.lerp(p, 0.2f, 0.05f));
+                if (onGround) {
+                    age += 2;
+                    alpha = Math.max(0, 1 - p);
+                }
+                if (random.nextInt(8) == 0) world.addParticle(net.minecraft.particle.ParticleTypes.SMOKE, x, y, z, 0, 0.02, 0);
+            }
+            case FUNKE -> {
+                setColor(MathHelper.lerp(p, 0.85f, 0.4f), MathHelper.lerp(p, 0.95f, 0.6f), 1f);
+                alpha = 1 - p * p;
+            }
+            case STRAHL, ANOMALIE -> {
+                alpha = Math.min(1f, age / 4f) * (1 - p);
+                if (art == Art.ANOMALIE) {
+                    velocityX += Math.sin(age * 0.2 + phase) * 0.004;
+                    velocityZ += Math.cos(age * 0.2 + phase) * 0.004;
+                }
+            }
             case GISCHT, SPRITZER, EIS -> alpha = (art == Art.SPRITZER ? 0.7f : 0.9f) * (1 - p * p);
             case FLOCKE -> {
                 velocityX += Math.sin(age * 0.09 + phase) * 0.0025;
@@ -150,7 +217,8 @@ public class KleinPartikel extends SpriteBillboardParticle {
 
     @Override
     protected int getBrightness(float tint) {
-        if (art == Art.GLUT || art == Art.FLAMME) return LightmapTextureManager.MAX_LIGHT_COORDINATE;
+        if (art == Art.GLUT || art == Art.FLAMME || art == Art.LAVATROPFEN || art == Art.FUNKE || art == Art.STRAHL
+                || art == Art.ANOMALIE) return LightmapTextureManager.MAX_LIGHT_COORDINATE;
         return super.getBrightness(tint);
     }
 

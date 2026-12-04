@@ -14,8 +14,8 @@ import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * /katastrophe &lt;typ&gt;                      alle 15 Katastrophen
- * /katastrophe tornado &lt;form&gt;              seil | kegel | keil | mehrfach | wasserhose
+ * /katastrophe &lt;typ&gt;                      alle 30 Katastrophen
+ * /katastrophe tornado &lt;form&gt;              seil | kegel | keil | mehrfach | wasserhose | staubteufel
  * /katastrophe meteor schauer               Meteoritenschauer
  * /katastrophe zufall                       passende Katastrophe zur Umgebung
  * /katastrophe stopp | liste
@@ -80,6 +80,8 @@ public final class KatastrophenBefehl {
             String grund = switch (typ) {
                 case BERGSTURZ -> " (kein Hang oder Berg in der Nähe)";
                 case STURZFLUT -> " (kein Fluss oder See in der Nähe)";
+                case TSUNAMI -> " (keine Küste in der Nähe)";
+                case SCHWARZES_LOCH, SCHWERKRAFT, SPALTENERUPTION, RIESENMETEOR -> " (Gebiet nicht geladen - näher heran oder Sichtweite erhöhen)";
                 default -> " (zu viele aktive Katastrophen oder Gebiet nicht geladen)";
             };
             quelle.sendError(Text.literal(typ.anzeigename + " konnte hier nicht gestartet werden" + grund + "."));

@@ -160,5 +160,122 @@
         "stream": true
       }
     ]
+  },
+  "ufo": {
+    "subtitle": "subtitles.naturkatastrophen.ufo",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:ufo",
+        "stream": true
+      }
+    ]
+  },
+  "laser": {
+    "subtitle": "subtitles.naturkatastrophen.laser",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:laser",
+        "stream": true
+      }
+    ]
+  },
+  "mutterschiff": {
+    "subtitle": "subtitles.naturkatastrophen.mutterschiff",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:mutterschiff",
+        "stream": true
+      }
+    ]
+  },
+  "hubschrauber": {
+    "subtitle": "subtitles.naturkatastrophen.hubschrauber",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:hubschrauber",
+        "stream": true
+      }
+    ]
+  },
+  "schwarzes_loch": {
+    "subtitle": "subtitles.naturkatastrophen.schwarzes_loch",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:schwarzes_loch",
+        "stream": true
+      }
+    ]
+  },
+  "kugelblitz": {
+    "subtitle": "subtitles.naturkatastrophen.kugelblitz",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:kugelblitz",
+        "stream": true
+      }
+    ]
+  },
+  "heuschrecken": {
+    "subtitle": "subtitles.naturkatastrophen.heuschrecken",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:heuschrecken",
+        "stream": true
+      }
+    ]
+  },
+  "sonnenexplosion": {
+    "subtitle": "subtitles.naturkatastrophen.sonnenexplosion",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:sonnenexplosion",
+        "stream": true
+      }
+    ]
+  },
+  "druckwelle": {
+    "subtitle": "subtitles.naturkatastrophen.druckwelle",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:druckwelle",
+        "stream": true
+      }
+    ]
+  },
+  "eisregen": {
+    "subtitle": "subtitles.naturkatastrophen.eisregen",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:eisregen",
+        "stream": true
+      }
+    ]
+  },
+  "polarlicht": {
+    "subtitle": "subtitles.naturkatastrophen.polarlicht",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:polarlicht",
+        "stream": true
+      }
+    ]
+  },
+  "horde": {
+    "subtitle": "subtitles.naturkatastrophen.horde",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:horde",
+        "stream": true
+      }
+    ]
+  },
+  "hitze": {
+    "subtitle": "subtitles.naturkatastrophen.hitze",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:hitze",
+        "stream": true
+      }
+    ]
   }
 }
