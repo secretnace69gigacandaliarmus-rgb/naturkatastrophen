@@ -346,5 +346,7 @@ public final class Demo {
         foto("tsunami_5_land");
         warte(60);
         foto("tsunami_6");
+        warte(500);
+        foto("tsunami_7_spaet");
     }
 }

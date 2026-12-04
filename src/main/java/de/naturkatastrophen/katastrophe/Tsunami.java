@@ -1,5 +1,6 @@
 package de.naturkatastrophen.katastrophe;
 
+import de.naturkatastrophen.Naturkatastrophen;
 import de.naturkatastrophen.registry.ModNetz;
 import de.naturkatastrophen.registry.ModPartikel;
 import de.naturkatastrophen.registry.ModSounds;
@@ -195,7 +196,24 @@ public class Tsunami extends Katastrophe {
                 world.setBlockState(p, Blocks.AIR.getDefaultState(), FLAGS_ENTFERNEN);
             }
         }
+        Naturkatastrophen.LOGGER.info("TSUNAMI beendet: {} Wasserbloecke gesetzt, Restwasser ueber dem Pegel: {}",
+                alleGesetzt.size(), restwasser());
         alleGesetzt.clear();
+    }
+
+    /** Zaehlt Wasser ueber dem Meeresspiegel an Stellen, an denen die Welle war (Kontrolle). */
+    private int restwasser() {
+        int n = 0;
+        BlockPos.Mutable p = new BlockPos.Mutable();
+        for (long l : alleGesetzt) {
+            p.set(l);
+            for (Direction d : Direction.values()) {
+                BlockPos q = p.offset(d);
+                if (q.getY() >= pegel && Fx.geladen(world, q.getX(), q.getZ()) && world.getBlockState(q).isOf(Blocks.WATER)) n++;
+            }
+            if (Fx.geladen(world, p.getX(), p.getZ()) && world.getBlockState(p).isOf(Blocks.WATER)) n++;
+        }
+        return n;
     }
 
     /** Entfernt fliessendes Wasser (keine Quellen) in einer Querreihe hinter der Welle. */

@@ -32,7 +32,7 @@ jobs:
           echo "eula=true" > run/eula.txt
           printf "online-mode=false\nmax-tick-time=-1\nview-distance=8\nsimulation-distance=8\nlevel-seed=naturkatastrophen\nspawn-protection=0\n" > run/server.properties
           timeout 1200 ./gradlew runSelbsttest --no-daemon > selbsttest.log 2>&1 || true
-          grep -E "SELBSTTEST|Fehler in Katastrophe|Exception|ERROR" selbsttest.log | head -80
+          grep -E "SELBSTTEST|TSUNAMI|Fehler in Katastrophe|Exception|ERROR" selbsttest.log | head -80
           grep -q "SELBSTTEST OK" selbsttest.log
           ! grep -qE "Fehler in Katastrophe|Exception in server tick loop|Encountered an unexpected exception" selbsttest.log
 
