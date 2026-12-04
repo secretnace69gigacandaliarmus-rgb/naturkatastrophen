@@ -1,7 +1,14 @@
 package de.naturkatastrophen.katastrophe;
 
+import de.naturkatastrophen.entity.LavabombeEntity;
+import de.naturkatastrophen.registry.ModBloecke;
+import de.naturkatastrophen.registry.ModEntities;
+import de.naturkatastrophen.registry.ModNetz;
+import de.naturkatastrophen.registry.ModPartikel;
+import de.naturkatastrophen.registry.ModSounds;
 import de.naturkatastrophen.util.Fx;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
@@ -9,295 +16,516 @@ import net.minecraft.block.AbstractFireBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.SnowBlock;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LightningEntity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 
 /**
- * Vulkan: waechst aus dem Boden (Kegel mit Lavakrater), grollt und bricht dann aus:
- * Rauchsaeule, Asche, Lavabomben, Explosionen und Lavastroeme.
- * Der Vulkan bleibt danach als Berg in der Welt stehen.
+ * Schichtvulkan: Ein unregelmaessiger Kegel mit Erosionsrinnen, alten Lavastroemen und Lavasee
+ * schiebt sich aus dem Boden. Nach dem Grollen folgt ein explosiver Ausbruch mit Aschesaeule,
+ * vulkanischen Blitzen, Lavafontaene, Lavabomben, Glutlawinen, Ascheregen und Lavastroemen.
+ * Danach erstarrt die Lava zu gluehendem Gestein, das langsam abkuehlt.
  */
 public class Vulkan extends Katastrophe {
-    private enum Phase { AUFBAU, GROLLEN, AUSBRUCH }
+    private enum Phase { AUFBAU, GROLLEN, AUSBRUCH, ABKUEHLEN }
 
-    private static final int KRATER_RADIUS = 3;
+    private static final class Glutlawine {
+        double x, z, dx, dz, weg;
+        final double maxWeg;
 
-    private final BlockPos basis;
-    private final int hoehe;
-    private final int radius;
-    private final int kraterBoden;
-    private final int ausbruchDauer;
-    private final boolean bauen;
-
-    private final List<int[]> spalten = new ArrayList<>();
-    private int spaltenIndex;
-    private Phase phase;
-    private int phasenStart;
-    private int naechsterKnall;
-    private int lavastroeme;
-    private final List<Bombe> bomben = new ArrayList<>();
-
-    private static final class Bombe {
-        double x, y, z, vx, vy, vz;
-        int alter;
-
-        Bombe(double x, double y, double z, double vx, double vy, double vz) {
-            this.x = x; this.y = y; this.z = z;
-            this.vx = vx; this.vy = vy; this.vz = vz;
+        Glutlawine(double x, double z, double dx, double dz, double maxWeg) {
+            this.x = x; this.z = z; this.dx = dx; this.dz = dz; this.maxWeg = maxWeg;
         }
     }
+
+    private final BlockPos basis;
+    private final int radius;
+    private final int hoehe;
+    private final int kraterRadius;
+    private final int kraterBoden;
+    private final boolean bauen;
+    private final double[] formPhasen = new double[5];
+    private final double[] randPhasen = new double[5];
+    private final double[] rinnenPhasen = new double[3];
+
+    private final List<BlockPos> bauListe = new ArrayList<>();
+    private int bauIndex;
+    private final List<Double> lavaRichtungen = new ArrayList<>();
+    private final List<Glutlawine> lawinen = new ArrayList<>();
+
+    private Phase phase;
+    private int phasenStart;
+    private final int ausbruchDauer;
+    private int naechsterKnall, naechsterBlitz, naechsterStrom, naechsteLawine;
+    private int lavastroeme;
+    private int kuehlSchicht;
 
     public Vulkan(ServerWorld world, BlockPos basis) {
         super(world);
         this.basis = basis;
-        this.hoehe = 18 + random.nextInt(9);
-        this.radius = 13 + random.nextInt(6);
-        this.kraterBoden = basis.getY() + hoehe - 3;
-        this.ausbruchDauer = 700 + random.nextInt(400); // 35 bis 55 Sekunden
+        this.radius = 24 + random.nextInt(7);
+        this.hoehe = 30 + random.nextInt(9);
+        this.kraterRadius = 4 + random.nextInt(2);
+        this.kraterBoden = basis.getY() + hoehe - 5;
+        this.ausbruchDauer = 900 + random.nextInt(500);   // 45 bis 70 Sekunden
         this.bauen = zerstoerungAn();
+        for (int i = 0; i < 5; i++) {
+            formPhasen[i] = random.nextDouble() * Math.PI * 2;
+            randPhasen[i] = random.nextDouble() * Math.PI * 2;
+        }
+        for (int i = 0; i < 3; i++) rinnenPhasen[i] = random.nextDouble() * Math.PI * 2;
 
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dz = -radius; dz <= radius; dz++) {
-                if (dx * dx + dz * dz <= radius * radius) spalten.add(new int[]{dx, dz});
+        if (bauen) {
+            planeBau();
+            planeLavaRichtungen();
+            phase = Phase.AUFBAU;
+        } else {
+            phase = Phase.GROLLEN;
+            phasenStart = 1;
+        }
+    }
+
+    // ================================================================== Form
+
+    /** Oberkante des Vulkans relativ zur Mitte, oder Integer.MIN_VALUE ausserhalb. */
+    private int kegelHoehe(int dx, int dz) {
+        double d = Math.sqrt(dx * dx + dz * dz);
+        double w = Math.atan2(dz, dx);
+        double fuss = radius * (1 + 0.18 * Fx.winkelRauschen(w, formPhasen));
+        if (d > fuss) return Integer.MIN_VALUE;
+        double krater = kraterRadius * (1 + 0.2 * Fx.winkelRauschen(w, randPhasen));
+        if (d <= krater) return kraterBoden;
+
+        double t = (d - krater) / (fuss - krater);                     // 0 am Kraterrand, 1 am Fuss
+        double h = hoehe * Math.pow(1 - t, 1.8);                         // konkaves Profil
+        h += 1.6 * Fx.winkelRauschen(w, randPhasen) * Math.pow(1 - t, 4); // zackiger Rand
+        double rinne = Math.max(0, Math.cos(7 * w + 1.5 * Fx.winkelRauschen(w, rinnenPhasen)));
+        h -= 2.4 * Math.pow(rinne, 12) * Math.sin(Math.PI * t);         // Erosionsrinnen
+        h += (streuung(dx, dz) - 0.5) * 1.1;
+        return basis.getY() + (int) Math.round(h);
+    }
+
+    private static double streuung(int x, int z) {
+        long h = x * 73856093L ^ z * 19349663L;
+        h = (h ^ (h >>> 13)) * 0x5bd1e995L;
+        return ((h ^ (h >>> 15)) & 0xffff) / 65535.0;
+    }
+
+    private void planeBau() {
+        int r = (int) Math.ceil(radius * 1.2);
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                int oben = kegelHoehe(dx, dz);
+                if (oben == Integer.MIN_VALUE) continue;
+                int x = basis.getX() + dx, z = basis.getZ() + dz;
+                if (!Fx.geladen(world, x, z)) continue;
+                int start = world.getTopY(Heightmap.Type.OCEAN_FLOOR, x, z);
+                for (int y = start; y <= oben; y++) bauListe.add(new BlockPos(x, y, z));
             }
         }
-        // Von aussen nach innen bauen: der Berg "waechst" zur Mitte hin
-        spalten.sort(Comparator.comparingInt((int[] c) -> -(c[0] * c[0] + c[1] * c[1])));
-        this.phase = bauen ? Phase.AUFBAU : Phase.GROLLEN;
+        // Schicht fuer Schicht von unten nach oben, innerhalb einer Schicht zufaellig
+        Collections.shuffle(bauListe, new java.util.Random(random.nextLong()));
+        bauListe.sort(Comparator.comparingInt(BlockPos::getY));
     }
+
+    /** Lava laeuft dort ueber, wo der Kraterrand am niedrigsten ist. */
+    private void planeLavaRichtungen() {
+        double tiefsterW = 0, zweiterW = Math.PI;
+        int tiefster = Integer.MAX_VALUE, zweiter = Integer.MAX_VALUE;
+        for (int i = 0; i < 72; i++) {
+            double w = i / 72.0 * Math.PI * 2;
+            int dx = (int) Math.round(Math.cos(w) * (kraterRadius + 1.5));
+            int dz = (int) Math.round(Math.sin(w) * (kraterRadius + 1.5));
+            int h = kegelHoehe(dx, dz);
+            if (h < tiefster) {
+                if (Math.abs(Math.atan2(Math.sin(w - tiefsterW), Math.cos(w - tiefsterW))) > 1.0) {
+                    zweiter = tiefster;
+                    zweiterW = tiefsterW;
+                }
+                tiefster = h;
+                tiefsterW = w;
+            } else if (h < zweiter && Math.abs(Math.atan2(Math.sin(w - tiefsterW), Math.cos(w - tiefsterW))) > 1.0) {
+                zweiter = h;
+                zweiterW = w;
+            }
+        }
+        lavaRichtungen.add(tiefsterW);
+        lavaRichtungen.add(zweiterW);
+    }
+
+    private BlockState gestein(BlockPos p) {
+        int dx = p.getX() - basis.getX(), dz = p.getZ() - basis.getZ();
+        int oben = kegelHoehe(dx, dz);
+        if (p.getY() < oben - 1) return ModBloecke.VULKANGESTEIN.getDefaultState();
+
+        double d = Math.sqrt(dx * dx + dz * dz);
+        double t = d / radius;
+        double w = Math.atan2(dz, dx);
+        boolean alterStrom = Math.cos(9 * w + 2 * Fx.winkelRauschen(w, rinnenPhasen)) > 0.8 && t > 0.2;
+        int r = random.nextInt(100);
+        if (d < kraterRadius + 3) {
+            return (r < 30 ? ModBloecke.GLUEHENDES_LAVAGESTEIN : r < 75 ? ModBloecke.LAVAGESTEIN
+                    : ModBloecke.VULKANGESTEIN).getDefaultState();
+        }
+        if (alterStrom) return (r < 80 ? ModBloecke.LAVAGESTEIN : ModBloecke.VULKANGESTEIN).getDefaultState();
+        Block b;
+        if (t < 0.45) {
+            b = r < 55 ? ModBloecke.VULKANGESTEIN : r < 78 ? ModBloecke.LAVAGESTEIN
+                    : r < 90 ? ModBloecke.BIMSSTEIN : Blocks.TUFF;
+        } else if (t < 0.75) {
+            b = r < 40 ? ModBloecke.VULKANGESTEIN : r < 62 ? Blocks.TUFF
+                    : r < 82 ? ModBloecke.VULKANASCHE_BLOCK : ModBloecke.BIMSSTEIN;
+        } else {
+            b = r < 45 ? ModBloecke.VULKANASCHE_BLOCK : r < 70 ? Blocks.TUFF
+                    : r < 90 ? ModBloecke.VULKANGESTEIN : Blocks.COARSE_DIRT;
+        }
+        return b.getDefaultState();
+    }
+
+    // ================================================================== Ablauf
 
     private double kx() { return basis.getX() + 0.5; }
     private double kz() { return basis.getZ() + 0.5; }
     private double ky() { return bauen ? kraterBoden + 1.5 : basis.getY() + 0.5; }
+    private Vec3d krater() { return new Vec3d(kx(), ky(), kz()); }
 
     @Override
     protected void tickIntern() {
-        bombenBewegen();
+        lawinenBewegen();
+        int t = alter - phasenStart;
         switch (phase) {
             case AUFBAU -> aufbauen();
-            case GROLLEN -> grollen();
-            case AUSBRUCH -> ausbrechen();
+            case GROLLEN -> grollen(t);
+            case AUSBRUCH -> ausbrechen(t);
+            case ABKUEHLEN -> abkuehlen(t);
         }
     }
 
     private void naechstePhase(Phase neu) {
         phase = neu;
-        phasenStart = alter;
+        phasenStart = alter + 1;
     }
-
-    // ---------------- Aufbau ----------------
 
     private void aufbauen() {
-        for (int i = 0; i < 14 && spaltenIndex < spalten.size(); i++) {
-            spalteBauen(spalten.get(spaltenIndex++));
+        for (int i = 0; i < 130 && bauIndex < bauListe.size(); i++) {
+            BlockPos p = bauListe.get(bauIndex++);
+            BlockState alt = world.getBlockState(p);
+            if (world.getBlockEntity(p) != null || alt.getHardness(world, p) < 0) continue;
+            world.setBlockState(p, gestein(p), Block.NOTIFY_LISTENERS);
         }
-        double fortschritt = spaltenIndex / (double) spalten.size();
-        if (alter % 3 == 0) {
-            Fx.partikel(world, ParticleTypes.LARGE_SMOKE, kx(), basis.getY() + hoehe * fortschritt, kz(),
-                    10, radius * 0.4, 2, radius * 0.4, 0.02);
+        double fortschritt = bauIndex / (double) Math.max(1, bauListe.size());
+        Fx.wackeln(world, krater(), radius * 4, 0.35f, ModNetz.ART_ERDBEBEN);
+        if (alter % 2 == 0) {
+            // Staub am Fuss, Dampf oben
+            double w = random.nextDouble() * Math.PI * 2;
+            double fx = kx() + Math.cos(w) * radius, fz = kz() + Math.sin(w) * radius;
+            Fx.partikelGenau(world, ModPartikel.STAUB, fx, basis.getY() + 1, fz,
+                    Math.cos(w) * 0.08, 0.04, Math.sin(w) * 0.08);
+            Fx.partikelGenau(world, ModPartikel.DAMPF, kx() + random.nextGaussian() * 3,
+                    basis.getY() + hoehe * fortschritt + 1, kz() + random.nextGaussian() * 3, 0, 0.08, 0);
         }
-        if (alter % 20 == 0) Fx.ton(world, kx(), basis.getY(), kz(), SoundEvents.ENTITY_GENERIC_EXPLODE, 2f, 0.4f);
-        spielerWackeln(0.3f);
-        if (spaltenIndex >= spalten.size()) naechstePhase(Phase.GROLLEN);
+        if (alter % 140 == 1) Fx.ton(world, kx(), basis.getY(), kz(), ModSounds.VULKAN_GROLLEN, 8f, 0.8f);
+        if (bauIndex >= bauListe.size()) {
+            lavaseeFuellen();
+            naechstePhase(Phase.GROLLEN);
+        }
     }
 
-    private void spalteBauen(int[] c) {
-        int dx = c[0], dz = c[1];
-        int x = basis.getX() + dx, z = basis.getZ() + dz;
-        if (!Fx.geladen(world, x, z)) return;
-
-        double d = Math.sqrt(dx * dx + dz * dz);
-        int oben;
-        if (d <= KRATER_RADIUS) {
-            oben = kraterBoden;
-        } else {
-            double t = 1.0 - (d - KRATER_RADIUS) / (radius - KRATER_RADIUS);
-            oben = basis.getY() + (int) Math.round(hoehe * Math.pow(t, 1.4) + (random.nextDouble() - 0.5) * 1.6);
-            if (d <= KRATER_RADIUS + 2.5) oben = Math.max(oben, kraterBoden + 2); // Kraterrand
-        }
-
-        int start = world.getTopY(Heightmap.Type.OCEAN_FLOOR, x, z);
-        for (int y = start; y <= oben; y++) {
-            BlockPos p = new BlockPos(x, y, z);
-            BlockState s = world.getBlockState(p);
-            boolean ueberschreibbar = s.isAir() || s.isReplaceable() || !s.getFluidState().isEmpty()
-                    || s.isIn(BlockTags.LEAVES) || s.isIn(BlockTags.LOGS);
-            if (ueberschreibbar && world.getBlockEntity(p) == null) {
-                world.setBlockState(p, gestein(y, oben, d), Block.NOTIFY_LISTENERS);
-            }
-        }
-        // Lavasee im Krater
-        if (d <= KRATER_RADIUS) {
-            BlockPos lava = new BlockPos(x, kraterBoden + 1, z);
-            if (world.isAir(lava) || world.getBlockState(lava).isReplaceable()) {
-                world.setBlockState(lava, Blocks.LAVA.getDefaultState());
+    private void lavaseeFuellen() {
+        for (int dx = -kraterRadius - 2; dx <= kraterRadius + 2; dx++) {
+            for (int dz = -kraterRadius - 2; dz <= kraterRadius + 2; dz++) {
+                if (kegelHoehe(dx, dz) != kraterBoden) continue;
+                BlockPos p = new BlockPos(basis.getX() + dx, kraterBoden + 1, basis.getZ() + dz);
+                if (world.isAir(p)) world.setBlockState(p, Blocks.LAVA.getDefaultState());
             }
         }
     }
 
-    private BlockState gestein(int y, int oben, double d) {
-        int r = random.nextInt(100);
-        if (y >= oben - 1 && d < KRATER_RADIUS + 4 && r < 40) return Blocks.MAGMA_BLOCK.getDefaultState();
-        if (r < 30) return Blocks.BASALT.getDefaultState();
-        if (r < 58) return Blocks.BLACKSTONE.getDefaultState();
-        if (r < 72) return Blocks.TUFF.getDefaultState();
-        if (r < 86) return Blocks.COBBLED_DEEPSLATE.getDefaultState();
-        if (r < 95) return Blocks.SMOOTH_BASALT.getDefaultState();
-        return Blocks.MAGMA_BLOCK.getDefaultState();
-    }
-
-    // ---------------- Grollen ----------------
-
-    private void grollen() {
-        Fx.partikel(world, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, kx(), ky(), kz(), 3, 1.5, 0.5, 1.5, 0.02);
-        if (alter % 10 == 0) Fx.ton(world, kx(), ky(), kz(), SoundEvents.BLOCK_LAVA_AMBIENT, 4f, 0.5f);
-        if (alter % 25 == 0) Fx.ton(world, kx(), ky(), kz(), SoundEvents.ENTITY_GENERIC_EXPLODE, 3f, 0.3f);
-        spielerWackeln(0.5f);
-        if (alter - phasenStart > 100) {
+    private void grollen(int t) {
+        Fx.partikelGenau(world, ModPartikel.DAMPF, kx() + random.nextGaussian() * 1.5, ky(),
+                kz() + random.nextGaussian() * 1.5, random.nextGaussian() * 0.02, 0.18 + random.nextDouble() * 0.1,
+                random.nextGaussian() * 0.02);
+        if (t % 4 == 0) fumarole();
+        if (t % 2 == 0) Fx.wackeln(world, krater(), radius * 5, 0.3f, ModNetz.ART_ERDBEBEN);
+        if (t % 140 == 0) Fx.ton(world, kx(), ky(), kz(), ModSounds.VULKAN_GROLLEN, 10f, 0.9f);
+        if (t > 130) {
             naechstePhase(Phase.AUSBRUCH);
-            grosserKnall();
+            naechsterKnall = 0;
+            naechsterBlitz = 60;
+            naechsterStrom = 120;
+            naechsteLawine = 240 + random.nextInt(120);
         }
     }
 
-    // ---------------- Ausbruch ----------------
-
-    private void ausbrechen() {
-        if (alter - phasenStart > ausbruchDauer) {
-            if (bomben.isEmpty()) stoppen();
-            return;
-        }
-        double kx = kx(), ky = ky(), kz = kz();
-        Fx.partikel(world, ParticleTypes.LAVA, kx, ky, kz, 6, 1.0, 0.3, 1.0, 0.0);
-        Fx.partikel(world, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, kx, ky + 1, kz, 4, 1.5, 1.0, 1.5, 0.03);
-        Fx.partikel(world, ParticleTypes.LARGE_SMOKE, kx, ky + 3, kz, 10, 1.5, 3.0, 1.5, 0.08);
-        Fx.partikel(world, ParticleTypes.FLAME, kx, ky, kz, 8, 1.2, 0.5, 1.2, 0.08);
-        if (alter % 2 == 0) Fx.partikel(world, ParticleTypes.ASH, kx, ky - 5, kz, 40, 30, 10, 30, 0.0);
-
-        if (random.nextInt(4) == 0) bombenWerfen(1);
-        if (alter >= naechsterKnall) grosserKnall();
-
-        if (alter % 7 == 0) Fx.ton(world, kx, ky, kz, SoundEvents.BLOCK_LAVA_POP, 3f, 0.6f);
-        if (alter % 20 == 0) Fx.ton(world, kx, ky, kz, SoundEvents.BLOCK_LAVA_AMBIENT, 5f, 0.4f);
-        spielerWackeln(0.35f);
-
-        if (bauen && alter % 120 == 0 && lavastroeme < 5) lavastrom();
+    /** Dampf steigt aus Spalten an den Flanken. */
+    private void fumarole() {
+        double w = random.nextDouble() * Math.PI * 2;
+        double d = kraterRadius + random.nextDouble() * radius * 0.6;
+        int x = MathHelper.floor(kx() + Math.cos(w) * d), z = MathHelper.floor(kz() + Math.sin(w) * d);
+        if (!Fx.geladen(world, x, z)) return;
+        Fx.partikelGenau(world, ModPartikel.DAMPF, x + 0.5, Fx.bodenY(world, x, z) + 0.2, z + 0.5, 0, 0.07, 0);
     }
 
-    private void grosserKnall() {
+    private void ausbrechen(int t) {
         double kx = kx(), ky = ky(), kz = kz();
-        Fx.partikel(world, ParticleTypes.EXPLOSION_EMITTER, kx, ky + 1, kz, 1, 0, 0, 0, 0);
-        Fx.partikel(world, ParticleTypes.LAVA, kx, ky, kz, 40, 2, 1, 2, 0);
-        Fx.ton(world, kx, ky, kz, SoundEvents.ENTITY_GENERIC_EXPLODE, 8f, 0.5f);
-        Fx.ton(world, kx, ky, kz, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 6f, 0.6f);
-        bombenWerfen(6 + random.nextInt(6));
-        naechsterKnall = alter + 80 + random.nextInt(120);
+
+        // Aschesaeule: steigt hoch auf und breitet sich oben schirmfoermig aus
+        for (int i = 0; i < 5; i++) {
+            Fx.partikelGenau(world, ModPartikel.ASCHEWOLKE,
+                    kx + random.nextGaussian() * kraterRadius * 0.4, ky + 1 + random.nextDouble() * 2,
+                    kz + random.nextGaussian() * kraterRadius * 0.4,
+                    random.nextGaussian() * 0.03, 0.42 + random.nextDouble() * 0.3, random.nextGaussian() * 0.03);
+        }
+        // Lavafontaene
+        for (int i = 0; i < 6; i++) {
+            Fx.partikelGenau(world, ModPartikel.GLUT, kx + random.nextGaussian() * 1.2, ky + 0.5,
+                    kz + random.nextGaussian() * 1.2, random.nextGaussian() * 0.12, 0.6 + random.nextDouble() * 0.8,
+                    random.nextGaussian() * 0.12);
+        }
+        if (random.nextInt(6) == 0) bomben(1, 1.0);
+        if (t >= naechsterKnall) knall(t == 0);
+        if (t >= naechsterBlitz) {
+            blitz();
+            naechsterBlitz = t + 50 + random.nextInt(140);
+        }
+        if (bauen && t >= naechsterStrom && lavastroeme < 8) {
+            lavastrom();
+            naechsterStrom = t + 110 + random.nextInt(60);
+        }
+        if (t >= naechsteLawine) {
+            lawineStarten();
+            naechsteLawine = t + 280 + random.nextInt(300);
+        }
+        if (bauen) ascheRegen();
+        ascheflocken();
+        if (t % 2 == 0) Fx.wackeln(world, krater(), radius * 5, 0.18f, ModNetz.ART_SONSTIGES);
+        if (t % 140 == 0) Fx.ton(world, kx, ky, kz, ModSounds.VULKAN_GROLLEN, 12f, 0.9f);
+
+        if (t > ausbruchDauer) naechstePhase(Phase.ABKUEHLEN);
+    }
+
+    private void knall(boolean erster) {
+        double kx = kx(), ky = ky(), kz = kz();
+        Fx.ton(world, kx, ky, kz, ModSounds.VULKAN_AUSBRUCH, 14f, 0.85f + random.nextFloat() * 0.25f);
+        int wolken = erster ? 40 : 20;
+        for (int i = 0; i < wolken; i++) {
+            double w = random.nextDouble() * Math.PI * 2;
+            double v = 0.15 + random.nextDouble() * 0.35;
+            Fx.partikelGenau(world, ModPartikel.ASCHEWOLKE, kx, ky + 1, kz,
+                    Math.cos(w) * v, 0.25 + random.nextDouble() * 0.45, Math.sin(w) * v);
+        }
+        Fx.partikel(world, ModPartikel.GLUT, kx, ky + 1, kz, erster ? 120 : 60, 1.5, 0.5, 1.5, 0.6);
+        bomben(erster ? 18 : 6 + random.nextInt(8), erster ? 1.2 : 1.0);
+        Fx.wackeln(world, krater(), radius * 6, erster ? 1.0f : 0.75f, ModNetz.ART_SONSTIGES);
+
+        // Druckwelle
+        double r = erster ? 32 : 18;
+        Box box = new Box(kx - r, ky - r, kz - r, kx + r, ky + r, kz + r);
+        for (Entity e : world.getOtherEntities(null, box, e -> !e.isSpectator() && !(e instanceof LavabombeEntity))) {
+            Vec3d weg = e.getPos().subtract(kx, ky - 4, kz);
+            double d = weg.length();
+            if (d < 0.1 || d > r) continue;
+            Vec3d stoss = weg.normalize().multiply((1 - d / r) * 1.2);
+            schubsen(e, stoss.x, Math.abs(stoss.y) * 0.5 + 0.2 * (1 - d / r), stoss.z);
+        }
+        naechsterKnall = (alter - phasenStart) + 120 + random.nextInt(180);
+    }
+
+    private void bomben(int anzahl, double tempo) {
+        for (int i = 0; i < anzahl; i++) {
+            LavabombeEntity b = ModEntities.LAVABOMBE.create(world);
+            if (b == null) return;
+            b.setPosition(kx() + random.nextGaussian(), ky() + 1, kz() + random.nextGaussian());
+            double w = random.nextDouble() * Math.PI * 2;
+            double h = (0.12 + random.nextDouble() * 0.38) * tempo;
+            b.setVelocity(Math.cos(w) * h, (1.0 + random.nextDouble() * 0.75) * tempo, Math.sin(w) * h);
+            b.setGroesse(0.35f + random.nextFloat() * 0.8f);
+            b.setZerstoerung(bauen);
+            world.spawnEntity(b);
+        }
+    }
+
+    /** Vulkanische Blitze in der Aschewolke. */
+    private void blitz() {
+        LightningEntity blitz = EntityType.LIGHTNING_BOLT.create(world);
+        if (blitz == null) return;
+        blitz.refreshPositionAfterTeleport(kx() + random.nextGaussian() * 6, ky() + 2, kz() + random.nextGaussian() * 6);
+        blitz.setCosmetic(true);
+        world.spawnEntity(blitz);
     }
 
     private void lavastrom() {
-        double a = random.nextDouble() * Math.PI * 2;
-        int x = basis.getX() + (int) Math.round(Math.cos(a) * (KRATER_RADIUS + 1.5));
-        int z = basis.getZ() + (int) Math.round(Math.sin(a) * (KRATER_RADIUS + 1.5));
+        double w = lavaRichtungen.get(random.nextInt(lavaRichtungen.size())) + random.nextGaussian() * 0.15;
+        double d = kraterRadius + 2.5;
+        int x = MathHelper.floor(kx() + Math.cos(w) * d), z = MathHelper.floor(kz() + Math.sin(w) * d);
         if (!Fx.geladen(world, x, z)) return;
         BlockPos p = new BlockPos(x, world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z), z);
         if (world.isAir(p)) {
-            world.setBlockState(p, Blocks.LAVA.getDefaultState()); // fliesst den Hang hinunter
+            world.setBlockState(p, Blocks.LAVA.getDefaultState());
             lavastroeme++;
         }
     }
 
-    // ---------------- Lavabomben ----------------
+    // ---------------- Glutlawinen (pyroklastische Stroeme) ----------------
 
-    private void bombenWerfen(int anzahl) {
-        for (int i = 0; i < anzahl; i++) {
-            bomben.add(new Bombe(
-                    kx() + random.nextGaussian() * 0.8, ky() + 1, kz() + random.nextGaussian() * 0.8,
-                    random.nextGaussian() * 0.3, 1.1 + random.nextDouble() * 0.7, random.nextGaussian() * 0.3));
-        }
+    private void lawineStarten() {
+        double w = random.nextDouble() * Math.PI * 2;
+        double d = kraterRadius + 1;
+        lawinen.add(new Glutlawine(kx() + Math.cos(w) * d, kz() + Math.sin(w) * d, Math.cos(w), Math.sin(w),
+                radius * 2.3));
+        Fx.ton(world, kx(), ky(), kz(), ModSounds.VULKAN_AUSBRUCH, 8f, 0.6f);
     }
 
-    private void bombenBewegen() {
-        Iterator<Bombe> it = bomben.iterator();
+    private void lawinenBewegen() {
+        Iterator<Glutlawine> it = lawinen.iterator();
         while (it.hasNext()) {
-            Bombe b = it.next();
-            b.alter++;
-            double ax = b.x, ay = b.y, az = b.z;
-            b.vy -= 0.05;
-            b.vx *= 0.99;
-            b.vz *= 0.99;
-            b.x += b.vx;
-            b.y += b.vy;
-            b.z += b.vz;
-
-            Fx.partikel(world, ParticleTypes.FLAME, b.x, b.y, b.z, 2, 0.1, 0.1, 0.1, 0.01);
-            Fx.partikel(world, ParticleTypes.LARGE_SMOKE, ax, ay, az, 1, 0.05, 0.05, 0.05, 0.0);
-            if (b.alter % 4 == 0) Fx.partikel(world, ParticleTypes.LAVA, b.x, b.y, b.z, 1, 0, 0, 0, 0);
-
-            BlockPos p = BlockPos.ofFloored(b.x, b.y, b.z);
-            if (b.alter > 400 || b.y < world.getBottomY() || !Fx.geladen(world, p.getX(), p.getZ())) {
+            Glutlawine l = it.next();
+            double tempo = 0.55;
+            double wackel = random.nextGaussian() * 0.04;
+            double ndx = l.dx - l.dz * wackel, ndz = l.dz + l.dx * wackel;
+            double len = Math.sqrt(ndx * ndx + ndz * ndz);
+            l.dx = ndx / len;
+            l.dz = ndz / len;
+            l.x += l.dx * tempo;
+            l.z += l.dz * tempo;
+            l.weg += tempo;
+            int bx = MathHelper.floor(l.x), bz = MathHelper.floor(l.z);
+            if (l.weg > l.maxWeg || !Fx.geladen(world, bx, bz)) {
                 it.remove();
                 continue;
             }
-            BlockState s = world.getBlockState(p);
-            if (!s.getFluidState().isEmpty() && !s.getFluidState().isIn(FluidTags.LAVA)) {
-                // ins Wasser gefallen: zischt und dampft
-                Fx.partikel(world, ParticleTypes.CLOUD, b.x, b.y + 0.5, b.z, 12, 0.5, 0.3, 0.5, 0.05);
-                Fx.ton(world, b.x, b.y, b.z, SoundEvents.BLOCK_FIRE_EXTINGUISH, 1.5f, 1.0f);
-                it.remove();
-                continue;
+            int by = Fx.bodenY(world, bx, bz);
+            double breite = 2 + l.weg * 0.12;
+            for (int i = 0; i < 3; i++) {
+                Fx.partikelGenau(world, ModPartikel.ASCHEWOLKE,
+                        l.x + random.nextGaussian() * breite, by + random.nextDouble() * 2, l.z + random.nextGaussian() * breite,
+                        l.dx * 0.25 + random.nextGaussian() * 0.04, 0.02 + random.nextDouble() * 0.05,
+                        l.dz * 0.25 + random.nextGaussian() * 0.04);
             }
-            if (!s.isAir() && !s.isReplaceable()) {
-                einschlag(b, p, BlockPos.ofFloored(ax, ay, az));
-                it.remove();
+            Fx.partikel(world, ModPartikel.GLUT, l.x, by + 0.5, l.z, 3, breite * 0.6, 0.3, breite * 0.6, 0.05);
+
+            double r = breite + 2;
+            Box box = new Box(l.x - r, by - 3, l.z - r, l.x + r, by + 6, l.z + r);
+            for (Entity e : world.getOtherEntities(null, box, e -> e instanceof LivingEntity && !e.isSpectator())) {
+                e.setOnFireFor(6);
+                if (alter % 10 == 0) e.damage(world.getDamageSources().inFire(), 4.0f);
+                schubsen(e, l.dx * 0.15, 0.02, l.dz * 0.15);
             }
+            if (bauen) lawinenSchaden(l, breite, by);
         }
     }
 
-    private void einschlag(Bombe b, BlockPos treffer, BlockPos davor) {
-        Fx.partikel(world, ParticleTypes.EXPLOSION, b.x, b.y, b.z, 1, 0, 0, 0, 0);
-        Fx.partikel(world, ParticleTypes.LAVA, b.x, b.y + 0.5, b.z, 8, 0.5, 0.3, 0.5, 0);
-        Fx.ton(world, b.x, b.y, b.z, SoundEvents.ENTITY_GENERIC_EXPLODE, 1.5f, 1.3f);
-
-        Box box = new Box(b.x - 3, b.y - 3, b.z - 3, b.x + 3, b.y + 3, b.z + 3);
-        for (Entity e : world.getOtherEntities(null, box, e -> e instanceof LivingEntity && !e.isSpectator())) {
-            e.setOnFireFor(5);
-            e.damage(world.getDamageSources().inFire(), 4.0f);
-        }
-
-        if (zerstoerungAn()) {
-            if (Fx.zerstoerbar(world, treffer, world.getBlockState(treffer), 3f)) {
-                world.setBlockState(treffer, Blocks.MAGMA_BLOCK.getDefaultState());
+    private void lawinenSchaden(Glutlawine l, double breite, int by) {
+        for (int i = 0; i < 3; i++) {
+            int x = MathHelper.floor(l.x + random.nextGaussian() * breite);
+            int z = MathHelper.floor(l.z + random.nextGaussian() * breite);
+            if (!Fx.geladen(world, x, z)) continue;
+            BlockPos oben = new BlockPos(x, world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z), z);
+            BlockState drunter = world.getBlockState(oben.down());
+            if (drunter.isIn(BlockTags.LEAVES) || drunter.isIn(BlockTags.LOGS) || drunter.isReplaceable()) {
+                if (world.isAir(oben)) world.setBlockState(oben, AbstractFireBlock.getState(world, oben));
+            } else if (drunter.isOf(Blocks.GRASS_BLOCK) && random.nextInt(3) == 0) {
+                world.setBlockState(oben.down(), Blocks.COARSE_DIRT.getDefaultState());
             }
-            for (int i = 0; i < 4; i++) {
-                BlockPos f = davor.add(random.nextInt(3) - 1, random.nextInt(2), random.nextInt(3) - 1);
-                BlockPos unter = f.down();
-                if (world.isAir(f) && world.getBlockState(unter).isSideSolidFullSquare(world, unter, Direction.UP)) {
-                    world.setBlockState(f, AbstractFireBlock.getState(world, f));
+            if (random.nextInt(4) == 0) ascheAblagern(x, z);
+        }
+    }
+
+    // ---------------- Asche ----------------
+
+    private void ascheRegen() {
+        double maxR = radius * 3.2;
+        for (int i = 0; i < 12; i++) {
+            double d = kraterRadius + maxR * Math.pow(random.nextDouble(), 1.6);
+            double w = random.nextDouble() * Math.PI * 2;
+            // der Wind treibt die Asche nach Osten
+            int x = MathHelper.floor(kx() + Math.cos(w) * d + d * 0.3);
+            int z = MathHelper.floor(kz() + Math.sin(w) * d);
+            ascheAblagern(x, z);
+        }
+    }
+
+    private void ascheAblagern(int x, int z) {
+        if (!Fx.geladen(world, x, z)) return;
+        BlockPos p = new BlockPos(x, world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z), z);
+        BlockState hier = world.getBlockState(p);
+        BlockState unten = world.getBlockState(p.down());
+        if (hier.isOf(ModBloecke.VULKANASCHE)) {
+            schichtErhoehen(p, hier);
+        } else if (unten.isOf(ModBloecke.VULKANASCHE)) {
+            schichtErhoehen(p.down(), unten);
+        } else if ((hier.isAir() || (hier.isReplaceable() && hier.getFluidState().isEmpty()))
+                && ModBloecke.VULKANASCHE.getDefaultState().canPlaceAt(world, p)) {
+            if (!hier.isAir()) world.breakBlock(p, false);
+            world.setBlockState(p, ModBloecke.VULKANASCHE.getDefaultState());
+        }
+    }
+
+    private void schichtErhoehen(BlockPos p, BlockState s) {
+        int schichten = s.get(SnowBlock.LAYERS);
+        if (schichten < 8) world.setBlockState(p, s.with(SnowBlock.LAYERS, schichten + 1));
+    }
+
+    private void ascheflocken() {
+        double maxR = radius * 4.0;
+        for (ServerPlayerEntity spieler : world.getPlayers()) {
+            double dx = spieler.getX() - kx(), dz = spieler.getZ() - kz();
+            if (dx * dx + dz * dz > maxR * maxR) continue;
+            Fx.partikel(world, ModPartikel.ASCHEFLOCKE, spieler.getX(), spieler.getY() + 10, spieler.getZ(),
+                    6, 14, 4, 14, 0.0);
+        }
+    }
+
+    // ---------------- Abkuehlen ----------------
+
+    private void abkuehlen(int t) {
+        if (t < 300 && random.nextInt(1 + t / 30) == 0) {
+            Fx.partikelGenau(world, ModPartikel.ASCHEWOLKE, kx() + random.nextGaussian() * 2, ky() + 1,
+                    kz() + random.nextGaussian() * 2, 0, 0.3 + random.nextDouble() * 0.2, 0);
+        }
+        if (random.nextInt(3) == 0) fumarole();
+
+        boolean fertig = true;
+        if (bauen) {
+            int y = basis.getY() - 4 + kuehlSchicht;
+            if (y <= kraterBoden + 8) {
+                fertig = false;
+                kuehlSchicht++;
+                lavaErstarren(y);
+            }
+        }
+        if (fertig && t > 300) stoppen();
+    }
+
+    /** Ausgetretene Lava (nicht der Kratersee) erstarrt zu gluehendem Lavagestein. */
+    private void lavaErstarren(int y) {
+        int r = (int) (radius * 1.6) + 10;
+        BlockState glut = ModBloecke.GLUEHENDES_LAVAGESTEIN.getDefaultState();
+        BlockPos.Mutable p = new BlockPos.Mutable();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                if (dx * dx + dz * dz <= (kraterRadius + 1) * (kraterRadius + 1)) continue;
+                int x = basis.getX() + dx, z = basis.getZ() + dz;
+                if (!Fx.geladen(world, x, z)) continue;
+                p.set(x, y, z);
+                if (world.getFluidState(p).isIn(FluidTags.LAVA)) {
+                    world.setBlockState(p, glut, Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
+                    if (random.nextInt(25) == 0) {
+                        Fx.partikelGenau(world, ModPartikel.DAMPF, x + 0.5, y + 1.1, z + 0.5, 0, 0.06, 0);
+                    }
                 }
             }
-        }
-    }
-
-    private void spielerWackeln(float staerke) {
-        double reichweite = radius + 30;
-        for (ServerPlayerEntity spieler : world.getPlayers()) {
-            if (spieler.isSpectator() || !spieler.isOnGround()) continue;
-            double dx = spieler.getX() - kx(), dz = spieler.getZ() - kz();
-            double dist = Math.sqrt(dx * dx + dz * dz);
-            if (dist > reichweite || alter % 2 != 0) continue;
-            double f = staerke * (1 - dist / reichweite);
-            schubsen(spieler, (random.nextDouble() - 0.5) * 0.2 * f, random.nextDouble() * 0.06 * f,
-                    (random.nextDouble() - 0.5) * 0.2 * f);
         }
     }
 

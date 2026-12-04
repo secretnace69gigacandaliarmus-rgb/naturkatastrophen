@@ -3,12 +3,14 @@
   "id": "naturkatastrophen",
   "version": "${version}",
   "name": "Naturkatastrophen",
-  "description": "Tornados, Tsunamis, Erdbeben und Vulkane fuer Minecraft 1.20.1. Laeuft rein serverseitig.",
-  "authors": ["Naturkatastrophen-Mod"],
+  "description": "Realistische Tornados, Tsunamis, Erdbeben und Vulkane mit eigenen Grafiken, Partikeln und Sounds. Muss auf Client und Server installiert sein.",
+  "authors": ["NaceDev"],
   "license": "MIT",
+  "icon": "assets/naturkatastrophen/icon.png",
   "environment": "*",
   "entrypoints": {
-    "main": ["de.naturkatastrophen.Naturkatastrophen"]
+    "main": ["de.naturkatastrophen.Naturkatastrophen"],
+    "client": ["de.naturkatastrophen.client.NaturkatastrophenClient"]
   },
   "depends": {
     "fabricloader": ">=0.15.0",

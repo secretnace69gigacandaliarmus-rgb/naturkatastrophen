@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "layers=1": {
+      "model": "naturkatastrophen:block/vulkanasche_hoehe2"
+    },
+    "layers=2": {
+      "model": "naturkatastrophen:block/vulkanasche_hoehe4"
+    },
+    "layers=3": {
+      "model": "naturkatastrophen:block/vulkanasche_hoehe6"
+    },
+    "layers=4": {
+      "model": "naturkatastrophen:block/vulkanasche_hoehe8"
+    },
+    "layers=5": {
+      "model": "naturkatastrophen:block/vulkanasche_hoehe10"
+    },
+    "layers=6": {
+      "model": "naturkatastrophen:block/vulkanasche_hoehe12"
+    },
+    "layers=7": {
+      "model": "naturkatastrophen:block/vulkanasche_hoehe14"
+    },
+    "layers=8": {
+      "model": "naturkatastrophen:block/vulkanasche_block"
+    }
+  }
+}

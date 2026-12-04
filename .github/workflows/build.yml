@@ -2,6 +2,7 @@ name: Mod bauen
 
 on:
   push:
+    branches-ignore: [ci-ergebnisse]
   workflow_dispatch:
 
 permissions:
@@ -16,17 +17,33 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
+
       - name: Bauen
         run: |
           chmod +x ./gradlew
-          ./gradlew build --no-daemon
+          set -o pipefail
+          ./gradlew build --no-daemon 2>&1 | tee build.log
           rm -f build/libs/*-sources.jar
+
+      - name: Selbsttest (echter Server, alle Katastrophen)
+        run: |
+          mkdir -p run
+          echo "eula=true" > run/eula.txt
+          printf "online-mode=false\nmax-tick-time=-1\nview-distance=8\nsimulation-distance=8\nlevel-seed=naturkatastrophen\nspawn-protection=0\n" > run/server.properties
+          timeout 1200 ./gradlew runSelbsttest --no-daemon > selbsttest.log 2>&1 || true
+          grep -E "SELBSTTEST|Fehler in Katastrophe|Exception|ERROR" selbsttest.log | head -80
+          grep -q "SELBSTTEST OK" selbsttest.log
+          ! grep -qE "Fehler in Katastrophe|Exception in server tick loop|Encountered an unexpected exception" selbsttest.log
+
       - name: Mod-Datei hochladen
         uses: actions/upload-artifact@v4
         with:
           name: naturkatastrophen-mod
           path: build/libs/*.jar
+
       - name: Als Download veroeffentlichen
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
@@ -35,4 +52,16 @@ jobs:
           files: build/libs/*.jar
           body: |
             Fabric-Mod fuer Minecraft 1.20.1. Benoetigt Fabric Loader und Fabric API.
-            Die .jar-Datei in den Ordner .minecraft/mods legen.
+            Muss auf Client (und ggf. Server) installiert sein. Die .jar-Datei in den Ordner .minecraft/mods legen.
+
+      - name: Ergebnisse sichern (Logs)
+        if: always()
+        run: |
+          mkdir -p /tmp/erg
+          cp build.log selbsttest.log /tmp/erg/ 2>/dev/null || true
+          cd /tmp/erg
+          git init -q
+          git checkout -q -b ci-ergebnisse
+          git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "CI ${{ github.run_number }} (${{ github.ref_name }})" || exit 0
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-ergebnisse

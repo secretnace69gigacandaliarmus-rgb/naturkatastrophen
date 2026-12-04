@@ -1,5 +1,9 @@
 package de.naturkatastrophen;
 
+import de.naturkatastrophen.registry.ModBloecke;
+import de.naturkatastrophen.registry.ModEntities;
+import de.naturkatastrophen.registry.ModPartikel;
+import de.naturkatastrophen.registry.ModSounds;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -14,6 +18,10 @@ public class Naturkatastrophen implements ModInitializer {
     @Override
     public void onInitialize() {
         ModRegeln.init();
+        ModBloecke.init();
+        ModPartikel.init();
+        ModSounds.init();
+        ModEntities.init();
 
         CommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess, environment) -> KatastrophenBefehl.registrieren(dispatcher));
@@ -23,6 +31,7 @@ public class Naturkatastrophen implements ModInitializer {
         // Beim Beenden aufraeumen (z. B. das Tsunami-Wasser wieder entfernen)
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> KatastrophenManager.stoppeAlle());
 
+        Selbsttest.init();
         LOGGER.info("Naturkatastrophen geladen: Tornado, Tsunami, Erdbeben, Vulkan");
     }
 }

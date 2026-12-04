@@ -1,0 +1,18 @@
+{
+  "block.naturkatastrophen.vulkangestein": "Volcanic Rock",
+  "block.naturkatastrophen.lavagestein": "Lava Rock",
+  "block.naturkatastrophen.gluehendes_lavagestein": "Glowing Lava Rock",
+  "block.naturkatastrophen.bimsstein": "Pumice",
+  "block.naturkatastrophen.vulkanasche": "Volcanic Ash",
+  "block.naturkatastrophen.vulkanasche_block": "Volcanic Ash Block",
+  "entity.naturkatastrophen.tornado": "Tornado",
+  "entity.naturkatastrophen.lavabombe": "Lava Bomb",
+  "subtitles.naturkatastrophen.tornado": "Tornado roars",
+  "subtitles.naturkatastrophen.erdbeben": "Ground rumbles",
+  "subtitles.naturkatastrophen.tsunami": "Tsunami rushes",
+  "subtitles.naturkatastrophen.vulkan_ausbruch": "Volcano erupts",
+  "subtitles.naturkatastrophen.vulkan_grollen": "Volcano rumbles",
+  "gamerule.katastrophenAktiv": "Random natural disasters",
+  "gamerule.katastrophenIntervall": "Disaster interval (minutes)",
+  "gamerule.katastrophenZerstoerung": "Disasters change the world"
+}

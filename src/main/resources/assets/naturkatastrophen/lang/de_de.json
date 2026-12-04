@@ -1,0 +1,18 @@
+{
+  "block.naturkatastrophen.vulkangestein": "Vulkangestein",
+  "block.naturkatastrophen.lavagestein": "Lavagestein",
+  "block.naturkatastrophen.gluehendes_lavagestein": "Glühendes Lavagestein",
+  "block.naturkatastrophen.bimsstein": "Bimsstein",
+  "block.naturkatastrophen.vulkanasche": "Vulkanasche",
+  "block.naturkatastrophen.vulkanasche_block": "Vulkanasche-Block",
+  "entity.naturkatastrophen.tornado": "Tornado",
+  "entity.naturkatastrophen.lavabombe": "Lavabombe",
+  "subtitles.naturkatastrophen.tornado": "Tornado tost",
+  "subtitles.naturkatastrophen.erdbeben": "Erde grollt",
+  "subtitles.naturkatastrophen.tsunami": "Flutwelle rauscht",
+  "subtitles.naturkatastrophen.vulkan_ausbruch": "Vulkan explodiert",
+  "subtitles.naturkatastrophen.vulkan_grollen": "Vulkan grollt",
+  "gamerule.katastrophenAktiv": "Zufällige Naturkatastrophen",
+  "gamerule.katastrophenIntervall": "Katastrophen-Intervall (Minuten)",
+  "gamerule.katastrophenZerstoerung": "Katastrophen verändern die Welt"
+}

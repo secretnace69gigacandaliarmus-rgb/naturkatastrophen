@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "naturkatastrophen:vulkangestein",
+    "naturkatastrophen:lavagestein",
+    "naturkatastrophen:gluehendes_lavagestein",
+    "naturkatastrophen:bimsstein"
+  ]
+}

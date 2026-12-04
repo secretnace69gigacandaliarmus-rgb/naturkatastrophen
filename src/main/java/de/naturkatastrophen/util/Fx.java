@@ -1,22 +1,30 @@
 package de.naturkatastrophen.util;
 
+import de.naturkatastrophen.registry.ModNetz;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.BlockState;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.network.PacketByteBuf;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 
-/** Hilfsfunktionen fuer Partikel, Toene und Blockabfragen. */
+/** Hilfsfunktionen fuer Partikel, Toene, Kamerawackeln und Blockabfragen. */
 public final class Fx {
-    private static final double SICHTWEITE_QUADRAT = 160.0 * 160.0;
+    private static final double SICHTWEITE_QUADRAT = 200.0 * 200.0;
 
     private Fx() {}
 
     /**
-     * Partikel mit grosser Sichtweite (normale Server-Partikel sieht man nur bis 32 Bloecke).
+     * Partikel mit grosser Sichtweite. Mit anzahl &gt; 0 werden sie zufaellig verteilt
+     * (dx/dy/dz = Streuung, tempo = zufaellige Geschwindigkeit).
      */
     public static void partikel(ServerWorld world, ParticleEffect effekt, double x, double y, double z,
                                 int anzahl, double dx, double dy, double dz, double tempo) {
@@ -27,9 +35,37 @@ public final class Fx {
         }
     }
 
+    /** Ein einzelnes Partikel mit genau dieser Geschwindigkeit. */
+    public static void partikelGenau(ServerWorld world, ParticleEffect effekt, double x, double y, double z,
+                                     double vx, double vy, double vz) {
+        partikel(world, effekt, x, y, z, 0, vx, vy, vz, 1.0);
+    }
+
     public static void ton(ServerWorld world, double x, double y, double z, SoundEvent ton,
                            float lautstaerke, float tonhoehe) {
         world.playSound(null, x, y, z, ton, SoundCategory.WEATHER, lautstaerke, tonhoehe);
+    }
+
+    /**
+     * Laesst bei Spielern in der Naehe die Kamera wackeln (nimmt mit der Entfernung ab).
+     * Spieler ohne Mod auf dem Client bekommen bei Erdbeben stattdessen Uebelkeit.
+     */
+    public static void wackeln(ServerWorld world, Vec3d zentrum, double radius, float staerke, byte art) {
+        if (staerke <= 0.01f) return;
+        for (ServerPlayerEntity spieler : world.getPlayers()) {
+            double d = Math.sqrt(spieler.squaredDistanceTo(zentrum));
+            if (d >= radius) continue;
+            float f = staerke * (float) Math.pow(1 - d / radius, 1.3);
+            if (f < 0.02f) continue;
+            if (ServerPlayNetworking.canSend(spieler, ModNetz.WACKELN)) {
+                PacketByteBuf buf = PacketByteBufs.create();
+                buf.writeFloat(f);
+                buf.writeByte(art);
+                ServerPlayNetworking.send(spieler, ModNetz.WACKELN, buf);
+            } else if (art == ModNetz.ART_ERDBEBEN && f > 0.4f && world.getTime() % 40 == 0) {
+                spieler.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, 140, 0, false, false));
+            }
+        }
     }
 
     public static boolean geladen(ServerWorld world, int x, int z) {
@@ -47,5 +83,16 @@ public final class Fx {
         if (world.getBlockEntity(pos) != null) return false;
         float haerte = state.getHardness(world, pos);
         return haerte >= 0 && haerte <= maxHaerte;
+    }
+
+    /** Glattes periodisches Rauschen ueber einen Winkel (Summe von Sinuswellen). */
+    public static double winkelRauschen(double winkel, double[] phasen) {
+        double s = 0, norm = 0;
+        for (int k = 0; k < phasen.length; k++) {
+            double amp = 1.0 / (k + 1);
+            s += amp * Math.sin((k + 2) * winkel + phasen[k]);
+            norm += amp;
+        }
+        return s / norm;
     }
 }

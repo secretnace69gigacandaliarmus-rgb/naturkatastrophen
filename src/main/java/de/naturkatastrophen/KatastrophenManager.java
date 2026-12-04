@@ -112,10 +112,11 @@ public final class KatastrophenManager {
 
         Katastrophe k = switch (typ) {
             case TORNADO -> {
-                double d = perBefehl ? 28 : 40 + random.nextInt(20);
+                double d = perBefehl ? 45 : 60 + random.nextInt(25);
                 Vec3d start = new Vec3d(pos.x + rx * d, pos.y, pos.z + rz * d);
                 if (!Fx.geladen(world, MathHelper.floor(start.x), MathHelper.floor(start.z))) yield null;
-                yield new Tornado(world, start, spieler != null ? spieler.getUuid() : null);
+                double richtungZumSpieler = winkel + Math.PI + random.nextGaussian() * 0.25;
+                yield new Tornado(world, start, richtungZumSpieler, spieler != null ? spieler.getUuid() : null);
             }
             case ERDBEBEN -> {
                 int x = spielerPos.getX() + (perBefehl ? 0 : random.nextInt(25) - 12);
@@ -124,7 +125,7 @@ public final class KatastrophenManager {
                 yield new Erdbeben(world, new BlockPos(x, Fx.bodenY(world, x, z), z));
             }
             case VULKAN -> {
-                double d = perBefehl ? 36 : 45 + random.nextInt(20);
+                double d = perBefehl ? 75 : 90 + random.nextInt(25);
                 int x = MathHelper.floor(pos.x + rx * d);
                 int z = MathHelper.floor(pos.z + rz * d);
                 if (!Fx.geladen(world, x, z)) yield null;

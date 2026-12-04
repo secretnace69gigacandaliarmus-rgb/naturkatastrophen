@@ -1,8 +1,9 @@
 package de.naturkatastrophen.katastrophe;
 
+import de.naturkatastrophen.registry.ModNetz;
+import de.naturkatastrophen.registry.ModPartikel;
 import de.naturkatastrophen.util.Fx;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,72 +14,126 @@ import net.minecraft.block.PaneBlock;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.FallingBlockEntity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 /**
- * Erdbeben: der Boden wackelt, Spieler werden durchgeschuettelt, Risse oeffnen sich,
- * Glas zerspringt und Steinbloecke bekommen Risse.
+ * Erdbeben mit realistischem Ablauf: Vorbeben, heftiger Hauptstoss, Nachbeben.
+ * Entlang einer Verwerfung reisst der Boden auf und eine Seite wird angehoben,
+ * Glas zerspringt, Mauerwerk bekommt Risse, lose Bloecke und Hoehlendecken stuerzen ein.
  */
 public class Erdbeben extends Katastrophe {
-    private static final double RADIUS = 32.0;
+    private static final double RADIUS = 40.0;
     private static final Map<Block, Block> RISSIG = new HashMap<>();
 
     static {
-        RISSIG.put(Blocks.STONE, Blocks.COBBLESTONE);
         RISSIG.put(Blocks.STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS);
         RISSIG.put(Blocks.DEEPSLATE_BRICKS, Blocks.CRACKED_DEEPSLATE_BRICKS);
         RISSIG.put(Blocks.DEEPSLATE_TILES, Blocks.CRACKED_DEEPSLATE_TILES);
         RISSIG.put(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS);
         RISSIG.put(Blocks.NETHER_BRICKS, Blocks.CRACKED_NETHER_BRICKS);
+        RISSIG.put(Blocks.STONE, Blocks.COBBLESTONE);
         RISSIG.put(Blocks.DEEPSLATE, Blocks.COBBLED_DEEPSLATE);
+        RISSIG.put(Blocks.SMOOTH_STONE, Blocks.COBBLESTONE);
     }
 
+    private record Stoss(int start, int dauer, float staerke, boolean haupt) {}
+
+    /** Ein Schritt entlang der Verwerfung. */
+    private record RissSchritt(int x, int z, int breite, int tiefe, int hebX, int hebZ, boolean heben) {}
+
     private final BlockPos zentrum;
+    private final List<Stoss> stoesse = new ArrayList<>();
     private final int dauer;
-    private final List<BlockPos> risse = new ArrayList<>();
+    private final List<RissSchritt> verwerfung = new ArrayList<>();
     private int rissIndex;
+    private final double[] zitterPhasen = new double[4];
 
     public Erdbeben(ServerWorld world, BlockPos zentrum) {
         super(world);
         this.zentrum = zentrum;
-        this.dauer = 320 + random.nextInt(200); // 16 bis 26 Sekunden
-        planeRisse();
+
+        // Vorbeben, Hauptstoss, Nachbeben
+        int t = 0;
+        int vorbeben = 1 + random.nextInt(2);
+        for (int i = 0; i < vorbeben; i++) {
+            int d = 40 + random.nextInt(30);
+            stoesse.add(new Stoss(t, d, 0.18f + random.nextFloat() * 0.15f, false));
+            t += d + 30 + random.nextInt(50);
+        }
+        int hauptDauer = 200 + random.nextInt(80);
+        stoesse.add(new Stoss(t, hauptDauer, 1.0f, true));
+        t += hauptDauer;
+        int nachbeben = 2 + random.nextInt(3);
+        for (int i = 0; i < nachbeben; i++) {
+            t += 40 + random.nextInt(90);
+            int d = 30 + random.nextInt(40);
+            stoesse.add(new Stoss(t, d, 0.25f + random.nextFloat() * 0.25f, false));
+            t += d;
+        }
+        this.dauer = t + 20;
+        for (int i = 0; i < zitterPhasen.length; i++) zitterPhasen[i] = random.nextDouble() * Math.PI * 2;
+
+        planeVerwerfung();
     }
 
-    private void planeRisse() {
-        int anzahl = 2 + random.nextInt(2);
-        for (int i = 0; i < anzahl; i++) {
-            double winkel = random.nextDouble() * Math.PI * 2;
-            double px = zentrum.getX() + (random.nextDouble() - 0.5) * 10;
-            double pz = zentrum.getZ() + (random.nextDouble() - 0.5) * 10;
-            int laenge = 18 + random.nextInt(16);
-            for (int s = 0; s < laenge; s++) {
-                winkel += random.nextGaussian() * 0.25;
-                px += Math.cos(winkel);
-                pz += Math.sin(winkel);
-                risse.add(new BlockPos(MathHelper.floor(px), 0, MathHelper.floor(pz)));
-                if (random.nextInt(3) == 0) { // Riss stellenweise verbreitern
-                    risse.add(new BlockPos(MathHelper.floor(px + Math.sin(winkel)), 0,
-                            MathHelper.floor(pz - Math.cos(winkel))));
-                }
+    private void planeVerwerfung() {
+        double winkel = random.nextDouble() * Math.PI;
+        double nx = -Math.sin(winkel), nz = Math.cos(winkel); // Normale zur Verwerfung
+        int seite = random.nextBoolean() ? 1 : -1;            // welche Seite angehoben wird
+        int laenge = 26 + random.nextInt(14);
+
+        // beide Richtungen vom Epizentrum aus, abwechselnd, damit der Riss nach aussen waechst
+        double[] px = {zentrum.getX() + 0.5, zentrum.getX() + 0.5};
+        double[] pz = {zentrum.getZ() + 0.5, zentrum.getZ() + 0.5};
+        double[] versatz = {0, 0};
+        for (int i = 0; i < laenge; i++) {
+            for (int richtung = 0; richtung < 2; richtung++) {
+                double sgn = richtung == 0 ? 1 : -1;
+                versatz[richtung] = MathHelper.clamp(versatz[richtung] + random.nextGaussian() * 0.35, -3, 3);
+                px[richtung] += Math.cos(winkel) * sgn;
+                pz[richtung] += Math.sin(winkel) * sgn;
+                double fx = px[richtung] + nx * versatz[richtung];
+                double fz = pz[richtung] + nz * versatz[richtung];
+                double rest = 1.0 - i / (double) laenge;
+                int breite = rest > 0.7 ? 2 : (rest > 0.3 && random.nextInt(3) == 0 ? 2 : 1);
+                int tiefe = Math.max(3, (int) Math.round(4 + 9 * rest + random.nextGaussian()));
+                int hebX = MathHelper.floor(fx + nx * seite * (breite + 0.6));
+                int hebZ = MathHelper.floor(fz + nz * seite * (breite + 0.6));
+                verwerfung.add(new RissSchritt(MathHelper.floor(fx), MathHelper.floor(fz), breite, tiefe,
+                        hebX, hebZ, rest > 0.15));
             }
         }
-        // Risse oeffnen sich von der Mitte nach aussen
-        int cx = zentrum.getX(), cz = zentrum.getZ();
-        risse.sort(Comparator.comparingInt(
-                p -> (p.getX() - cx) * (p.getX() - cx) + (p.getZ() - cz) * (p.getZ() - cz)));
+    }
+
+    /** Aktuelle Staerke 0..1 aus allen Stoessen, mit unruhigem Verlauf. */
+    private float intensitaet(int t) {
+        float max = 0;
+        for (Stoss s : stoesse) {
+            int u = t - s.start();
+            if (u < 0 || u > s.dauer()) continue;
+            float einsatz = Math.min(1f, u / (s.haupt() ? 6f : 15f));
+            float p = u / (float) s.dauer();
+            float abklingen = p < 0.45f ? 1f : (float) Math.pow((1 - p) / 0.55f, 1.4);
+            max = Math.max(max, s.staerke() * einsatz * abklingen);
+        }
+        double unruhe = 0.78 + 0.22 * Fx.winkelRauschen(t * 0.21, zitterPhasen);
+        return MathHelper.clamp((float) (max * unruhe), 0f, 1f);
+    }
+
+    private boolean hauptstossAktiv() {
+        for (Stoss s : stoesse) {
+            if (s.haupt() && alter >= s.start() + 4 && alter <= s.start() + s.dauer() * 0.8) return true;
+        }
+        return false;
     }
 
     @Override
@@ -87,51 +142,36 @@ public class Erdbeben extends Katastrophe {
             stoppen();
             return;
         }
-        float intensitaet = Math.min(1f, (float) Math.sin(Math.PI * alter / dauer) * 1.4f);
+        float i = intensitaet(alter);
+        Vec3d mitte = Vec3d.ofCenter(zentrum);
 
-        wackeln(intensitaet);
-        staubUndToene(intensitaet);
-        if (zerstoerungAn() && intensitaet > 0.35f) {
-            rissOeffnen();
-            schaeden(intensitaet);
+        if (alter % 2 == 0) Fx.wackeln(world, mitte, 90, i, ModNetz.ART_ERDBEBEN);
+        wesenSchuetteln(i);
+        staub(i);
+
+        if (zerstoerungAn()) {
+            if (hauptstossAktiv()) rissOeffnen();
+            if (i > 0.35f) gebaeudeschaeden(i);
+            if (i > 0.6f) einstuerze(i);
         }
     }
 
-    private void wackeln(float intensitaet) {
-        Box box = new Box(zentrum.getX() - RADIUS, zentrum.getY() - 20, zentrum.getZ() - RADIUS,
+    private void wesenSchuetteln(float i) {
+        if (i < 0.1f) return;
+        Box box = new Box(zentrum.getX() - RADIUS, zentrum.getY() - 30, zentrum.getZ() - RADIUS,
                 zentrum.getX() + RADIUS, zentrum.getY() + 30, zentrum.getZ() + RADIUS);
         for (Entity e : world.getOtherEntities(null, box, e -> e instanceof LivingEntity && !e.isSpectator())) {
-            double dx = e.getX() - zentrum.getX(), dz = e.getZ() - zentrum.getZ();
-            double f = intensitaet * Math.max(0, 1 - Math.sqrt(dx * dx + dz * dz) / (RADIUS + 8));
-            if (f <= 0.05) continue;
-
-            if (e.isOnGround() && alter % 2 == 0) {
-                schubsen(e, (random.nextDouble() - 0.5) * 0.3 * f, random.nextDouble() * 0.12 * f,
-                        (random.nextDouble() - 0.5) * 0.3 * f);
-            }
-            if (e instanceof ServerPlayerEntity spieler) {
-                if (alter % 40 == 0 && f > 0.4) {
-                    spieler.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, 140, 0, false, false));
-                }
-                if (alter % 6 == 0) {
-                    world.playSound(null, spieler.getX(), spieler.getY() - 2, spieler.getZ(),
-                            SoundEvents.BLOCK_GRAVEL_BREAK, SoundCategory.WEATHER, 1.5f * (float) f, 0.5f);
-                }
-                if (alter % 30 == 0) {
-                    world.playSound(null, spieler.getX(), spieler.getY() - 4, spieler.getZ(),
-                            SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.WEATHER, 0.8f * (float) f, 0.4f);
-                }
-            }
-            if (f > 0.5 && random.nextInt(200) == 0) {
-                e.damage(world.getDamageSources().generic(), 1.0f);
-            }
+            if (!e.isOnGround() || alter % 3 != 0) continue;
+            double s = e instanceof PlayerEntity ? 0.08 : 0.2; // Spieler wackeln vor allem ueber die Kamera
+            schubsen(e, (random.nextDouble() - 0.5) * s * i, random.nextDouble() * 0.05 * i,
+                    (random.nextDouble() - 0.5) * s * i);
         }
     }
 
-    private void staubUndToene(float intensitaet) {
-        int n = 1 + (int) (intensitaet * 8);
+    private void staub(float i) {
+        int n = (int) (i * 9);
         int r = (int) RADIUS;
-        for (int i = 0; i < n; i++) {
+        for (int k = 0; k < n; k++) {
             int bx = zentrum.getX() + random.nextInt(r * 2 + 1) - r;
             int bz = zentrum.getZ() + random.nextInt(r * 2 + 1) - r;
             if (!Fx.geladen(world, bx, bz)) continue;
@@ -139,74 +179,114 @@ public class Erdbeben extends Katastrophe {
             BlockState s = world.getBlockState(new BlockPos(bx, by - 1, bz));
             if (s.isAir() || !s.getFluidState().isEmpty()) continue;
             Fx.partikel(world, new BlockStateParticleEffect(ParticleTypes.BLOCK, s),
-                    bx + 0.5, by + 0.1, bz + 0.5, 10, 0.8, 0.05, 0.8, 0.15);
+                    bx + 0.5, by + 0.1, bz + 0.5, 6, 0.8, 0.05, 0.8, 0.15);
             if (random.nextInt(3) == 0) {
-                Fx.partikel(world, ParticleTypes.POOF, bx + 0.5, by + 0.3, bz + 0.5, 2, 0.5, 0.1, 0.5, 0.02);
+                Fx.partikelGenau(world, ModPartikel.STAUB, bx + random.nextDouble(), by + 0.2,
+                        bz + random.nextDouble(), random.nextGaussian() * 0.02, 0.02 + random.nextDouble() * 0.03,
+                        random.nextGaussian() * 0.02);
+            }
+        }
+        // Staub rieselt in der Naehe von Spielern von Decken
+        if (i > 0.3f) {
+            for (ServerPlayerEntity spieler : world.getPlayers()) {
+                if (spieler.squaredDistanceTo(Vec3d.ofCenter(zentrum)) > 70 * 70 || random.nextFloat() > i * 0.5f) continue;
+                BlockPos p = spieler.getBlockPos().add(random.nextInt(9) - 4, 2 + random.nextInt(4), random.nextInt(9) - 4);
+                BlockState decke = world.getBlockState(p.up());
+                if (world.isAir(p) && !decke.isAir() && decke.getFluidState().isEmpty()) {
+                    Fx.partikel(world, new BlockStateParticleEffect(ParticleTypes.FALLING_DUST, decke),
+                            p.getX() + 0.5, p.getY() + 0.9, p.getZ() + 0.5, 4, 0.4, 0.0, 0.4, 0.0);
+                }
             }
         }
     }
 
+    /** Oeffnet die Verwerfung Schritt fuer Schritt vom Epizentrum nach aussen. */
     private void rissOeffnen() {
-        if (rissIndex >= risse.size() || alter % 2 != 0) return;
-        BlockPos spalte = risse.get(rissIndex++);
-        int bx = spalte.getX(), bz = spalte.getZ();
-        if (!Fx.geladen(world, bx, bz)) return;
-
-        int oben = Fx.bodenY(world, bx, bz);
-        int tiefe = 4 + random.nextInt(8);
-        for (int by = oben - 1; by >= oben - tiefe && by > world.getBottomY() + 1; by--) {
-            BlockPos p = new BlockPos(bx, by, bz);
-            if (Fx.zerstoerbar(world, p, world.getBlockState(p), 6f)) {
-                world.breakBlock(p, false);
+        for (int n = 0; n < 2 && rissIndex < verwerfung.size(); n++) {
+            RissSchritt s = verwerfung.get(rissIndex++);
+            for (int b = 0; b < s.breite(); b++) {
+                int x = s.x() + (b == 1 ? (random.nextBoolean() ? 1 : 0) : 0);
+                int z = s.z() + (b == 1 ? (random.nextBoolean() ? 0 : 1) : 0);
+                spalteAufreissen(x, z, s.tiefe() - b * 2);
             }
+            if (s.heben()) anheben(s.hebX(), s.hebZ());
         }
-        // Manchmal gluehendes Magma am Grund des Risses
-        if (random.nextInt(5) == 0) {
-            BlockPos grund = new BlockPos(bx, oben - tiefe - 1, bz);
+    }
+
+    private void spalteAufreissen(int x, int z, int tiefe) {
+        if (!Fx.geladen(world, x, z)) return;
+        int oben = Fx.bodenY(world, x, z);
+        for (int y = oben - 1; y >= oben - tiefe && y > world.getBottomY() + 2; y--) {
+            BlockPos p = new BlockPos(x, y, z);
+            if (Fx.zerstoerbar(world, p, world.getBlockState(p), 6f)) world.breakBlock(p, false);
+        }
+        Fx.partikelGenau(world, ModPartikel.STAUB, x + 0.5, oben, z + 0.5, 0, 0.06, 0);
+        if (tiefe > 9 && random.nextInt(10) == 0) {
+            BlockPos grund = new BlockPos(x, oben - tiefe - 1, z);
             if (Fx.zerstoerbar(world, grund, world.getBlockState(grund), 6f)) {
                 world.setBlockState(grund, Blocks.MAGMA_BLOCK.getDefaultState());
             }
         }
-        Fx.partikel(world, ParticleTypes.LARGE_SMOKE, bx + 0.5, oben, bz + 0.5, 4, 0.3, 0.5, 0.3, 0.03);
     }
 
-    private void schaeden(float intensitaet) {
-        int r = (int) RADIUS;
+    /** Hebt eine Bodensaeule um einen Block an (Gelaendestufe an der Verwerfung). */
+    private void anheben(int x, int z) {
+        if (!Fx.geladen(world, x, z)) return;
+        BlockPos oben = new BlockPos(x, Fx.bodenY(world, x, z) - 1, z);
+        BlockState s = world.getBlockState(oben);
+        if (!s.isFullCube(world, oben) || !Fx.zerstoerbar(world, oben, s, 3f)) return;
+        BlockPos neu = oben.up();
+        BlockState drauf = world.getBlockState(neu);
+        if (!drauf.isAir()) {
+            if (drauf.isReplaceable() || Fx.zerstoerbar(world, neu, drauf, 0.1f)) world.breakBlock(neu, false);
+            else return;
+        }
+        BlockState darunter = world.getBlockState(oben.down());
+        world.setBlockState(neu, s);
+        world.setBlockState(oben, darunter.isFullCube(world, oben.down()) ? darunter : Blocks.DIRT.getDefaultState());
+    }
 
-        // Bloecke in Gebaeuden und an der Oberflaeche
-        int versuche = (int) (6 * intensitaet);
-        for (int i = 0; i < versuche; i++) {
+    private void gebaeudeschaeden(float i) {
+        int r = (int) RADIUS;
+        int versuche = (int) (10 * i);
+        for (int k = 0; k < versuche; k++) {
             int bx = zentrum.getX() + random.nextInt(r * 2 + 1) - r;
             int bz = zentrum.getZ() + random.nextInt(r * 2 + 1) - r;
             if (!Fx.geladen(world, bx, bz)) continue;
-            int by = zentrum.getY() - 4 + random.nextInt(16);
-            BlockPos p = new BlockPos(bx, by, bz);
+            BlockPos p = new BlockPos(bx, zentrum.getY() - 6 + random.nextInt(24), bz);
             BlockState s = world.getBlockState(p);
-
             boolean glas = s.isIn(BlockTags.IMPERMEABLE)
                     || (s.getBlock() instanceof PaneBlock && !s.isOf(Blocks.IRON_BARS));
             if (glas) {
-                world.breakBlock(p, false); // Glas zerspringt
+                world.breakBlock(p, false);
                 continue;
             }
             Block rissig = RISSIG.get(s.getBlock());
-            if (rissig != null) {
-                world.setBlockState(p, rissig.getDefaultState());
-            }
+            if (rissig != null && random.nextFloat() < i) world.setBlockState(p, rissig.getDefaultState());
         }
+    }
 
-        // Boden hebt sich: einzelne Bloecke springen kurz hoch
-        if (alter % 2 == 0) {
-            int bx = zentrum.getX() + random.nextInt(r * 2 + 1) - r;
-            int bz = zentrum.getZ() + random.nextInt(r * 2 + 1) - r;
-            if (!Fx.geladen(world, bx, bz)) return;
-            BlockPos p = new BlockPos(bx, Fx.bodenY(world, bx, bz) - 1, bz);
-            BlockState s = world.getBlockState(p);
-            if (world.isAir(p.up()) && s.isFullCube(world, p) && Fx.zerstoerbar(world, p, s, 3f)) {
-                FallingBlockEntity block = FallingBlockEntity.spawnFromBlock(world, p, s);
-                block.setVelocity(0, 0.25 + random.nextDouble() * 0.2, 0);
-                block.velocityModified = true;
+    /** Lose Bloecke ueber Hohlraeumen (Decken, Ueberhaenge, Mauern) stuerzen ab. */
+    private void einstuerze(float i) {
+        int versuche = (int) (6 * i);
+        for (int k = 0; k < versuche; k++) {
+            BlockPos p;
+            List<ServerPlayerEntity> spieler = world.getPlayers();
+            if (!spieler.isEmpty() && random.nextBoolean()) {
+                ServerPlayerEntity sp = spieler.get(random.nextInt(spieler.size()));
+                if (sp.squaredDistanceTo(Vec3d.ofCenter(zentrum)) > 60 * 60) continue;
+                p = sp.getBlockPos().add(random.nextInt(17) - 8, random.nextInt(10) - 2, random.nextInt(17) - 8);
+            } else {
+                int r = (int) RADIUS;
+                p = zentrum.add(random.nextInt(r * 2 + 1) - r, random.nextInt(24) - 8, random.nextInt(r * 2 + 1) - r);
             }
+            if (!Fx.geladen(world, p.getX(), p.getZ())) continue;
+            BlockState s = world.getBlockState(p);
+            if (s.isIn(BlockTags.LEAVES) || s.isIn(BlockTags.LOGS)) continue;
+            if (!world.isAir(p.down()) || !s.isFullCube(world, p) || !Fx.zerstoerbar(world, p, s, 3f)) continue;
+            if (s.getHardness(world, p) < 0.5f) continue;
+            FallingBlockEntity block = FallingBlockEntity.spawnFromBlock(world, p, s);
+            block.setHurtEntities(2.0f, 20);
         }
     }
 

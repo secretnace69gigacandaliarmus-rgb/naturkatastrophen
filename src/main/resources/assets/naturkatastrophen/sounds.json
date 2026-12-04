@@ -1,0 +1,47 @@
+{
+  "tornado": {
+    "subtitle": "subtitles.naturkatastrophen.tornado",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:tornado",
+        "stream": true
+      }
+    ]
+  },
+  "erdbeben": {
+    "subtitle": "subtitles.naturkatastrophen.erdbeben",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:erdbeben",
+        "stream": true
+      }
+    ]
+  },
+  "tsunami": {
+    "subtitle": "subtitles.naturkatastrophen.tsunami",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:tsunami",
+        "stream": true
+      }
+    ]
+  },
+  "vulkan_ausbruch": {
+    "subtitle": "subtitles.naturkatastrophen.vulkan_ausbruch",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:vulkan_ausbruch",
+        "stream": true
+      }
+    ]
+  },
+  "vulkan_grollen": {
+    "subtitle": "subtitles.naturkatastrophen.vulkan_grollen",
+    "sounds": [
+      {
+        "name": "naturkatastrophen:vulkan_grollen",
+        "stream": true
+      }
+    ]
+  }
+}
