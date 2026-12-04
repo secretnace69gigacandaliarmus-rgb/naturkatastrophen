@@ -425,13 +425,13 @@ def tsunami_wasser(w=256, h=256):
 
 
 def tsunami_schaum(n=256):
-    grob = rauschen(n, n, 1.7)
-    fein = rauschen(n, n, 0.9)
-    punkte = rng.random((40, 2)) * n
-    kanten = T.voronoi_kanten(n, n, punkte)
-    netz = np.clip(1 - kanten / 5.0, 0, 1)
-    a = np.clip((grob - 0.35) * 2.2 + 0.6 * netz + 0.3 * (fein - 0.5), 0, 1)
-    f = 0.88 + 0.12 * fein
+    """Gischt und Schaumstreifen: grosse Flecken, dazu Schlieren, die die Wellenfront hinunterlaufen (v)."""
+    grob = rauschen(n, n, 1.8)
+    streifen = rauschen(n, n, 1.4, aniso=(1.0, 0.18))
+    fein = rauschen(n, n, 0.8)
+    a = np.clip((grob - 0.42) * 2.4 + (streifen - 0.5) * 1.6 + 0.35 * (fein - 0.5), 0, 1)
+    a = a ** 1.2
+    f = 0.9 + 0.1 * fein
     return np.dstack([f, f, f, a])
 
 

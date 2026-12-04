@@ -19,12 +19,15 @@ public final class Zeichnen {
                 .normal(nrm, nx, ny, nz).next();
     }
 
-    /** Quadrat in der xy-Ebene (nach Drehung zur Kamera ein Billboard). */
+    /**
+     * Quadrat in der xy-Ebene (nach Drehung mit der Kamera-Rotation ein Billboard). Die Vorderseite zeigt nach -z,
+     * also zur Kamera - wichtig fuer Render-Layer mit Rueckseiten-Culling (z. B. das additive Leuchten).
+     */
     public static void billboard(VertexConsumer vc, Matrix4f pos, Matrix3f nrm, float s, float r, float g, float b, float a, int licht) {
-        ecke(vc, pos, nrm, -s, -s, 0, 0, 1, r, g, b, a, licht, 0, 0, 1);
-        ecke(vc, pos, nrm, s, -s, 0, 1, 1, r, g, b, a, licht, 0, 0, 1);
-        ecke(vc, pos, nrm, s, s, 0, 1, 0, r, g, b, a, licht, 0, 0, 1);
-        ecke(vc, pos, nrm, -s, s, 0, 0, 0, r, g, b, a, licht, 0, 0, 1);
+        ecke(vc, pos, nrm, -s, -s, 0, 0, 1, r, g, b, a, licht, 0, 0, -1);
+        ecke(vc, pos, nrm, -s, s, 0, 0, 0, r, g, b, a, licht, 0, 0, -1);
+        ecke(vc, pos, nrm, s, s, 0, 1, 0, r, g, b, a, licht, 0, 0, -1);
+        ecke(vc, pos, nrm, s, -s, 0, 1, 1, r, g, b, a, licht, 0, 0, -1);
     }
 
     /**
@@ -72,10 +75,10 @@ public final class Zeichnen {
             float w0 = j * ZWEI_PI / segmente, w1 = (j + 1) * ZWEI_PI / segmente;
             float c0 = MathHelper.cos(w0), s0 = MathHelper.sin(w0), c1 = MathHelper.cos(w1), s1 = MathHelper.sin(w1);
             // Farbe wird mit dem Alpha vormultipliziert, damit es auch bei additivem Leuchten weich ausblendet
-            ecke(vc, pos, nrm, innen * c0, innen * s0, 0, 0.5f, 0.5f, r * aInnen, g * aInnen, b * aInnen, aInnen, licht, 0, 0, 1);
-            ecke(vc, pos, nrm, aussen * c0, aussen * s0, 0, 0.5f, 0.5f, r * aAussen, g * aAussen, b * aAussen, aAussen, licht, 0, 0, 1);
-            ecke(vc, pos, nrm, aussen * c1, aussen * s1, 0, 0.5f, 0.5f, r * aAussen, g * aAussen, b * aAussen, aAussen, licht, 0, 0, 1);
-            ecke(vc, pos, nrm, innen * c1, innen * s1, 0, 0.5f, 0.5f, r * aInnen, g * aInnen, b * aInnen, aInnen, licht, 0, 0, 1);
+            ecke(vc, pos, nrm, innen * c0, innen * s0, 0, 0.5f, 0.5f, r * aInnen, g * aInnen, b * aInnen, aInnen, licht, 0, 0, -1);
+            ecke(vc, pos, nrm, innen * c1, innen * s1, 0, 0.5f, 0.5f, r * aInnen, g * aInnen, b * aInnen, aInnen, licht, 0, 0, -1);
+            ecke(vc, pos, nrm, aussen * c1, aussen * s1, 0, 0.5f, 0.5f, r * aAussen, g * aAussen, b * aAussen, aAussen, licht, 0, 0, -1);
+            ecke(vc, pos, nrm, aussen * c0, aussen * s0, 0, 0.5f, 0.5f, r * aAussen, g * aAussen, b * aAussen, aAussen, licht, 0, 0, -1);
         }
     }
 
@@ -155,6 +158,11 @@ public final class Zeichnen {
             ecke(vc, pos, nrm, vorher.x + seite.x, vorher.y + seite.y, vorher.z + seite.z, 1, 0, r, g, bl, alpha, licht, 0, 1, 0);
             ecke(vc, pos, nrm, p.x + seite.x, p.y + seite.y, p.z + seite.z, 1, 1, r, g, bl, alpha, licht, 0, 1, 0);
             ecke(vc, pos, nrm, p.x - seite.x, p.y - seite.y, p.z - seite.z, 0, 1, r, g, bl, alpha, licht, 0, 1, 0);
+            // Rueckseite (bei Layern mit Culling sonst unsichtbar)
+            ecke(vc, pos, nrm, vorher.x - seite.x, vorher.y - seite.y, vorher.z - seite.z, 0, 0, r, g, bl, alpha, licht, 0, 1, 0);
+            ecke(vc, pos, nrm, p.x - seite.x, p.y - seite.y, p.z - seite.z, 0, 1, r, g, bl, alpha, licht, 0, 1, 0);
+            ecke(vc, pos, nrm, p.x + seite.x, p.y + seite.y, p.z + seite.z, 1, 1, r, g, bl, alpha, licht, 0, 1, 0);
+            ecke(vc, pos, nrm, vorher.x + seite.x, vorher.y + seite.y, vorher.z + seite.z, 1, 0, r, g, bl, alpha, licht, 0, 1, 0);
             vorher = p;
         }
     }

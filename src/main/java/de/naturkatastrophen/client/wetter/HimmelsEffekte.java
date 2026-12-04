@@ -103,9 +103,9 @@ public final class HimmelsEffekte {
             float a = z.staerke * (e < 3 ? 1f : Math.max(0, 1 - (e - 3)));
             RenderSystem.defaultBlendFunc();
             // die Minecraft-Sonne verschwindet hinter einem schwarzen Fleck
-            RenderSystem.setShaderTexture(0, WEISS);
+            RenderSystem.setShaderTexture(0, SCHEIBE);
             bb.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
-            scheibe(bb, m, dir, 18f, 0.02f, 0f, 0.01f, Math.min(1f, a * 1.5f));
+            scheibe(bb, m, dir, 16f, 0.02f, 0f, 0.01f, Math.min(1f, a * 1.5f));
             Tessellator.getInstance().draw();
             RenderSystem.setShaderTexture(0, NEBEL);
             additiv();
@@ -188,6 +188,7 @@ public final class HimmelsEffekte {
             bb.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
             float laenge = Math.max(g * 30f, s * 9f);
             int teile = 12;
+            for (int lage = 0; lage < 2; lage++)
             for (int i = 0; i < teile; i++) {
                 float t0 = i / (float) teile, t1 = (i + 1) / (float) teile;
                 float b0 = s * 0.9f * (1 - 0.55f * t0), b1 = s * 0.9f * (1 - 0.55f * t1);
@@ -210,7 +211,7 @@ public final class HimmelsEffekte {
     }
 
     private static void bandEcke(BufferBuilder bb, Matrix4f m, Vector3f a, Vector3f seite, float b, float u, float v) {
-        bb.vertex(m, a.x + seite.x * b, a.y + seite.y * b, a.z + seite.z * b).texture(u, v).color(1f, 0.85f, 0.6f, 1f).light(HELL).next();
+        bb.vertex(m, a.x + seite.x * b, a.y + seite.y * b, a.z + seite.z * b).texture(u, v).color(1f, 0.9f, 0.7f, 1f).light(HELL).next();
     }
 
     /** Zur Kamera gedrehtes Quadrat an einer Stelle (relativ zur Kamera). */

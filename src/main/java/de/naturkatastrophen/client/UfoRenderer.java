@@ -85,8 +85,8 @@ public class UfoRenderer extends EntityRenderer<UfoEntity> {
             m.push();
             m.translate(0, -tief + 0.05f, 0);
             en = m.peek();
-            Zeichnen.ring(vcp.getBuffer(RenderLayer.getEyes(GLANZ)), en.getPositionMatrix(), en.getNormalMatrix(), 0f, 4.2f, 0, 32,
-                    1, 0, 0.2f * a, 0.7f * a, 0.35f * a, 1f, HELL);
+            Zeichnen.ring(vcp.getBuffer(RenderLayer.getEntityTranslucentEmissive(GLANZ)), en.getPositionMatrix(), en.getNormalMatrix(), 0f, 4.2f, 0, 32,
+                    1, 0, 0.3f, 1f, 0.5f, 0.6f * a, HELL);
             m.pop();
         }
         super.render(e, yaw, tickDelta, m, vcp, light);
