@@ -151,6 +151,7 @@ public final class WetterClient {
         float max = 0, dunkelZiel = 0, nebelZiel = 0, regenZiel = 0, wolkenZiel = 0;
         double wx = 0, wz = 0;
         WetterOptik herrschend = null;
+        Zelle herrschendeZelle = null;
         LAUTSTAERKE.clear();
         for (Zelle z : ZELLEN.values()) {
             // Vanilla-Wolken schon ausblenden, wenn sich eine Zelle naehert (sonst haengen Kloetzchenwolken vor der Front)
@@ -171,6 +172,7 @@ public final class WetterClient {
             if (f > max) {
                 max = f;
                 herrschend = o;
+                herrschendeZelle = z;
             }
         }
 
@@ -185,7 +187,10 @@ public final class WetterClient {
             mischen(himmelFarbe, herrschend.himmelR(), herrschend.himmelG(), herrschend.himmelB(), tempo);
             mischen(nebelFarbe, herrschend.nebelR(), herrschend.nebelG(), herrschend.nebelB(), tempo);
             mischen(deckFarbe, herrschend.deckR(), herrschend.deckG(), herrschend.deckB(), tempo);
-            nebelEnde += (herrschend.nebelEnde() - nebelEnde) * 0.03f;
+            // Superzelle: im trockenen Aufwindbereich weite Sicht, im Niederschlagskern kaum
+            float sicht = herrschendeZelle != null && herrschendeZelle.typ == WetterTyp.SUPERZELLE
+                    ? 2.1f - 1.3f * regenFaktor(herrschendeZelle, kamera.x, kamera.z) : 1f;
+            nebelEnde += (herrschend.nebelEnde() * sicht - nebelEnde) * 0.03f;
             niederschlagArt = herrschend.niederschlag();
         }
         niederschlag += ((herrschend != null && herrschend.niederschlag() != WetterOptik.KEIN ? regenZiel : 0) - niederschlag) * 0.04f;
