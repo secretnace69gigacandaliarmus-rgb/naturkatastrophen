@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,10 +20,19 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew build --no-daemon
+          rm -f build/libs/*-sources.jar
       - name: Mod-Datei hochladen
         uses: actions/upload-artifact@v4
         with:
           name: naturkatastrophen-mod
-          path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
+          path: build/libs/*.jar
+      - name: Als Download veroeffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Naturkatastrophen-Mod (Build ${{ github.run_number }})
+          make_latest: true
+          files: build/libs/*.jar
+          body: |
+            Fabric-Mod fuer Minecraft 1.20.1. Benoetigt Fabric Loader und Fabric API.
+            Die .jar-Datei in den Ordner .minecraft/mods legen.
