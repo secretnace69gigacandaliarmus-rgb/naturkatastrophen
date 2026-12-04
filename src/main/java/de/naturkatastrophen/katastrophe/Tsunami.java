@@ -6,10 +6,9 @@ import de.naturkatastrophen.registry.ModPartikel;
 import de.naturkatastrophen.registry.ModSounds;
 import de.naturkatastrophen.util.Fx;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.Map;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -65,8 +64,14 @@ public class Tsunami extends Katastrophe {
     private final Map<Long, Spalte> spalten = new HashMap<>();
     private double front = START;
     private int aufgeraeumt = START - 3;
-    /** Jede Position, an die die Welle je Wasser gesetzt hat (fuer die Schlussreinigung). */
-    private final Set<Long> alleGesetzt = new HashSet<>();
+    private int gesetztGesamt;
+    private int restEntfernt;
+
+    // Vorher-Zustand: welche Stellen waren Luft, bevor die Welle kam (je Querreihe ein Bitfeld)
+    private static final int RAND = 4;
+    private final BitSet[] vorher = new BitSet[ENDE + 8 - START];
+    private int naechsteAufnahme = START - 2;
+    private final int maxVersatz;
 
     public Tsunami(ServerWorld world, BlockPos zentrum, Direction laufrichtung, int pegel) {
         super(world);
@@ -88,11 +93,43 @@ public class Tsunami extends Katastrophe {
             hoehenFaktor[i] = (0.85 + 0.15 * Math.sin(q * 0.17 + p3)) * (1 - 0.75 * Math.pow(rand, 3));
             hinten[i] = START - PROFIL.length;
         }
+        double m = 0;
+        for (double v : frontVersatz) m = Math.max(m, v);
+        this.maxVersatz = (int) Math.ceil(m);
+    }
+
+    private int hoehenBereich() {
+        return maxHoehe + 7;
+    }
+
+    /** Merkt sich, welche Stellen einer Querreihe Luft (oder wegspuelbar) sind, bevor die Welle sie erreicht. */
+    private void aufnehmen(int s) {
+        int idx = s - START + 2;
+        if (idx < 0 || idx >= vorher.length || vorher[idx] != null) return;
+        BitSet bits = new BitSet();
+        BlockPos.Mutable p = new BlockPos.Mutable();
+        int breite = HALBE_BREITE + RAND;
+        for (int q = -breite; q <= breite; q++) {
+            int x = zentrum.getX() + dirX * s + querX * q;
+            int z = zentrum.getZ() + dirZ * s + querZ * q;
+            if (!Fx.geladen(world, x, z)) continue;
+            for (int k = 0; k < hoehenBereich(); k++) {
+                p.set(x, pegel - 4 + k, z);
+                BlockState st = world.getBlockState(p);
+                if (st.isAir() || (zerstoeren && wegspuelbar(p, st))) {
+                    bits.set((q + breite) * hoehenBereich() + k);
+                }
+            }
+        }
+        vorher[idx] = bits;
     }
 
     @Override
     protected void tickIntern() {
         front += TEMPO;
+        // Querreihen vor der Welle aufnehmen, bevor Wasser hineinkommt
+        int bis = Math.min(ENDE + 4, MathHelper.floor(front) + maxVersatz + 3);
+        while (naechsteAufnahme <= bis) aufnehmen(naechsteAufnahme++);
         boolean nochAktiv = false;
 
         for (int q = -HALBE_BREITE; q <= HALBE_BREITE; q++) {
@@ -170,7 +207,7 @@ public class Tsunami extends Katastrophe {
             // ohne Nachbar-Updates ueberfluten, sonst fliesst Wasser los und bildet neue Quellen
             world.setBlockState(p, wasser, FLAGS_SETZEN);
             sp.wasser.add(p);
-            alleGesetzt.add(p.asLong());
+            gesetztGesamt++;
         }
         sp.oben = ziel;
     }
@@ -189,48 +226,31 @@ public class Tsunami extends Katastrophe {
 
     private void schlussreinigung() {
         while (aufgeraeumt < ENDE + 4) aufraeumen(++aufgeraeumt);
-        BlockPos.Mutable p = new BlockPos.Mutable();
-        for (long l : alleGesetzt) {
-            p.set(l);
-            if (Fx.geladen(world, p.getX(), p.getZ()) && world.getBlockState(p).isOf(Blocks.WATER)) {
-                world.setBlockState(p, Blocks.AIR.getDefaultState(), FLAGS_ENTFERNEN);
-            }
-        }
-        Naturkatastrophen.LOGGER.info("TSUNAMI beendet: {} Wasserbloecke gesetzt, Restwasser ueber dem Pegel: {}",
-                alleGesetzt.size(), restwasser());
-        alleGesetzt.clear();
+        Naturkatastrophen.LOGGER.info("TSUNAMI beendet: {} Wasserbloecke gesetzt, {} verirrte Wasserbloecke entfernt",
+                gesetztGesamt, restEntfernt);
     }
 
-    /** Zaehlt Wasser ueber dem Meeresspiegel an Stellen, an denen die Welle war (Kontrolle). */
-    private int restwasser() {
-        int n = 0;
-        BlockPos.Mutable p = new BlockPos.Mutable();
-        for (long l : alleGesetzt) {
-            p.set(l);
-            for (Direction d : Direction.values()) {
-                BlockPos q = p.offset(d);
-                if (q.getY() >= pegel && Fx.geladen(world, q.getX(), q.getZ()) && world.getBlockState(q).isOf(Blocks.WATER)) n++;
-            }
-            if (Fx.geladen(world, p.getX(), p.getZ()) && world.getBlockState(p).isOf(Blocks.WATER)) n++;
-        }
-        return n;
-    }
-
-    /** Entfernt fliessendes Wasser (keine Quellen) in einer Querreihe hinter der Welle. */
+    /**
+     * Stellt eine Querreihe hinter der Welle wieder her: ueberall, wo vorher Luft war und jetzt Wasser ist
+     * (auch neu entstandene Quellen), kommt wieder Luft hin. Natuerliches Wasser bleibt unberuehrt.
+     */
     private void aufraeumen(int s) {
+        int idx = s - START + 2;
+        if (idx < 0 || idx >= vorher.length || vorher[idx] == null) return;
+        BitSet bits = vorher[idx];
         BlockPos.Mutable p = new BlockPos.Mutable();
-        for (int q = -HALBE_BREITE - 4; q <= HALBE_BREITE + 4; q++) {
-            int x = zentrum.getX() + dirX * s + querX * q;
-            int z = zentrum.getZ() + dirZ * s + querZ * q;
-            if (!Fx.geladen(world, x, z)) continue;
-            for (int y = pegel - 4; y <= pegel + maxHoehe + 2; y++) {
-                p.set(x, y, z);
-                BlockState st = world.getBlockState(p);
-                if (st.isOf(Blocks.WATER) && !st.getFluidState().isStill()) {
-                    world.setBlockState(p, Blocks.AIR.getDefaultState(), FLAGS_ENTFERNEN);
-                }
+        int breite = HALBE_BREITE + RAND;
+        for (int i = bits.nextSetBit(0); i >= 0; i = bits.nextSetBit(i + 1)) {
+            int q = i / hoehenBereich() - breite;
+            int k = i % hoehenBereich();
+            p.set(zentrum.getX() + dirX * s + querX * q, pegel - 4 + k, zentrum.getZ() + dirZ * s + querZ * q);
+            if (!Fx.geladen(world, p.getX(), p.getZ())) continue;
+            if (world.getBlockState(p).isOf(Blocks.WATER)) {
+                world.setBlockState(p, Blocks.AIR.getDefaultState(), FLAGS_ENTFERNEN);
+                restEntfernt++;
             }
         }
+        vorher[idx] = null;
     }
 
     /** Pflanzen, Laub, Fackeln, Glas, Asche usw. werden weggespuelt, feste Bloecke nicht. */
