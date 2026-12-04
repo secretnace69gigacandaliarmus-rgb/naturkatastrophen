@@ -124,12 +124,14 @@ public class Spalteneruption extends Katastrophe {
         for (int q : quellen) {
             BlockPos p = linie.get(q);
             double y = p.getY() - 2;
-            for (int i = 0; i < 9; i++) {
+            for (int i = 0; i < 14; i++) {
                 double h = (0.9 + random.nextDouble() * 1.1) * kraft;
                 Fx.partikelGenau(world, ModPartikel.LAVATROPFEN, p.getX() + 0.5 + random.nextGaussian() * 0.8, y,
                         p.getZ() + 0.5 + random.nextGaussian() * 0.8, random.nextGaussian() * 0.12, h, random.nextGaussian() * 0.12);
             }
             if (random.nextInt(3) == 0) Fx.partikelGenau(world, ModPartikel.RAUCHSAEULE, p.getX() + 0.5, y + 22 * kraft, p.getZ() + 0.5, 0, 0.12, 0);
+            for (int i = 0; i < 3; i++) Fx.partikelGenau(world, ModPartikel.FLAMME, p.getX() + 0.5 + random.nextGaussian(), y + 1 + random.nextDouble() * 6,
+                    p.getZ() + 0.5 + random.nextGaussian(), random.nextGaussian() * 0.05, 0.25 + random.nextDouble() * 0.3, random.nextGaussian() * 0.05);
             if (random.nextInt(14) == 0) {
                 LavabombeEntity b = ModEntities.LAVABOMBE.create(world);
                 if (b != null) {

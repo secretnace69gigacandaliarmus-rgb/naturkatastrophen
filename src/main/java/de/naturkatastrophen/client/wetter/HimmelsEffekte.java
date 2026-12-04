@@ -28,6 +28,9 @@ public final class HimmelsEffekte {
     private static final Identifier POLAR = new Identifier(Naturkatastrophen.MOD_ID, "textures/umwelt/polarlicht.png");
     private static final Identifier MOND = new Identifier(Naturkatastrophen.MOD_ID, "textures/umwelt/blutmond.png");
     private static final Identifier NEBEL = new Identifier(Naturkatastrophen.MOD_ID, "textures/umwelt/supernova.png");
+    private static final Identifier SCHEIBE = new Identifier(Naturkatastrophen.MOD_ID, "textures/umwelt/sonnenscheibe.png");
+    private static final Identifier WEISS = new Identifier(Naturkatastrophen.MOD_ID, "textures/entity/weiss.png");
+    private static final Identifier SCHWEIF = new Identifier(Naturkatastrophen.MOD_ID, "textures/entity/meteor_schweif.png");
     private static final int HELL = 15 << 20 | 15 << 4;
     private static final float WEIT = 420f;
 
@@ -43,6 +46,7 @@ public final class HimmelsEffekte {
             else if (z.typ == WetterTyp.POLARLICHT) polarlicht(m, k, zeit, z.staerke);
             else if (z.typ == WetterTyp.BLUTMOND) blutmond(m, WetterClient.einfluss(z, k.x, k.z));
         }
+        riesenmeteore(m, k, world, tickDelta);
         RenderSystem.setShaderFogStart(nebelStart);
         RenderSystem.setShaderFogEnd(nebelEnde);
         RenderSystem.defaultBlendFunc();
@@ -85,7 +89,12 @@ public final class HimmelsEffekte {
             float flacker = 0.9f + 0.1f * MathHelper.sin(world.getTime() * 0.7f + tickDelta);
             scheibe(bb, m, dir, groesse * 2.6f * flacker, r, g * 0.8f, b * 0.6f, 0.5f * z.staerke);
             scheibe(bb, m, dir, groesse * flacker, r, g, b, z.staerke);
-            scheibe(bb, m, dir, groesse * 0.45f, 1f, 1f, 0.9f, z.staerke * (t > 1 ? 1f : 0.8f));
+            Tessellator.getInstance().draw();
+            // runde, gleissende Sonnenscheibe (deckt die eckige Minecraft-Sonne ab)
+            RenderSystem.setShaderTexture(0, SCHEIBE);
+            bb.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
+            scheibe(bb, m, dir, Math.max(14f, groesse * 0.5f), 1f, MathHelper.lerp(Math.min(1, e), 0.97f, 0.8f),
+                    MathHelper.lerp(Math.min(1, e), 0.85f, 0.5f), z.staerke);
             Tessellator.getInstance().draw();
         } else {
             // die Sonne ist weg: schwarzer Fleck, darum ein expandierender roter Gasnebel
@@ -93,9 +102,10 @@ public final class HimmelsEffekte {
             float nebel = MathHelper.lerp(Math.min(1, t), 14f, 42f);
             float a = z.staerke * (e < 3 ? 1f : Math.max(0, 1 - (e - 3)));
             RenderSystem.defaultBlendFunc();
-            RenderSystem.setShaderTexture(0, GLANZ);
+            // die Minecraft-Sonne verschwindet hinter einem schwarzen Fleck
+            RenderSystem.setShaderTexture(0, WEISS);
             bb.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
-            scheibe(bb, m, dir, 6f, 0f, 0f, 0f, a);
+            scheibe(bb, m, dir, 18f, 0.02f, 0f, 0.01f, Math.min(1f, a * 1.5f));
             Tessellator.getInstance().draw();
             RenderSystem.setShaderTexture(0, NEBEL);
             additiv();
@@ -151,6 +161,69 @@ public final class HimmelsEffekte {
         bb.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
         scheibe(bb, m, dir, 5.5f, 1f, 1f, 1f, staerke);
         Tessellator.getInstance().draw();
+    }
+
+    /** Der Riesenmeteor: gleissender Feuerball mit Schweif, der auch durch Dunst und Nebel hindurch zu sehen ist. */
+    private static void riesenmeteore(Matrix4f m, Vec3d k, ClientWorld world, float tickDelta) {
+        for (net.minecraft.entity.Entity e : world.getEntities()) {
+            if (!(e instanceof de.naturkatastrophen.entity.MeteorEntity me) || me.getGroesse() < 3f) continue;
+            Vec3d p = me.getLerpedPos(tickDelta).subtract(k);
+            double d = p.length();
+            if (d < 1) continue;
+            float g = 1.5f + me.getGroesse() * 3f;
+            Vector3f c = new Vector3f((float) p.x, (float) p.y, (float) p.z);
+            float s = (float) Math.max(g * 3.6, d * 0.07);
+            float flacker = 0.92f + 0.08f * MathHelper.sin((me.age + tickDelta) * 1.3f);
+            additiv();
+            // Schweif entgegen der Flugrichtung
+            Vec3d v = me.getVelocity();
+            Vector3f hinten = v.lengthSquared() < 1e-6 ? new Vector3f(0, 1, 0)
+                    : new Vector3f((float) -v.x, (float) -v.y, (float) -v.z).normalize();
+            Vector3f blick = new Vector3f(c).negate().normalize();
+            Vector3f seite = new Vector3f(hinten).cross(blick);
+            if (seite.lengthSquared() < 1e-6f) seite.set(1, 0, 0);
+            seite.normalize();
+            BufferBuilder bb = Tessellator.getInstance().getBuffer();
+            RenderSystem.setShaderTexture(0, SCHWEIF);
+            bb.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
+            float laenge = Math.max(g * 30f, s * 9f);
+            int teile = 12;
+            for (int i = 0; i < teile; i++) {
+                float t0 = i / (float) teile, t1 = (i + 1) / (float) teile;
+                float b0 = s * 0.9f * (1 - 0.55f * t0), b1 = s * 0.9f * (1 - 0.55f * t1);
+                Vector3f a0 = new Vector3f(hinten).mul(laenge * t0).add(c), a1 = new Vector3f(hinten).mul(laenge * t1).add(c);
+                bandEcke(bb, m, a0, seite, -b0, 0, t0);
+                bandEcke(bb, m, a0, seite, b0, 1, t0);
+                bandEcke(bb, m, a1, seite, b1, 1, t1);
+                bandEcke(bb, m, a1, seite, -b1, 0, t1);
+            }
+            Tessellator.getInstance().draw();
+            // Feuerball
+            RenderSystem.setShaderTexture(0, GLANZ);
+            bb.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
+            punkt(bb, m, c, s * 3.2f * flacker, 1f, 0.45f, 0.15f, 0.55f);
+            punkt(bb, m, c, s * 1.4f * flacker, 1f, 0.75f, 0.4f, 1f);
+            punkt(bb, m, c, s * 0.6f, 1f, 1f, 0.9f, 1f);
+            Tessellator.getInstance().draw();
+            RenderSystem.defaultBlendFunc();
+        }
+    }
+
+    private static void bandEcke(BufferBuilder bb, Matrix4f m, Vector3f a, Vector3f seite, float b, float u, float v) {
+        bb.vertex(m, a.x + seite.x * b, a.y + seite.y * b, a.z + seite.z * b).texture(u, v).color(1f, 0.85f, 0.6f, 1f).light(HELL).next();
+    }
+
+    /** Zur Kamera gedrehtes Quadrat an einer Stelle (relativ zur Kamera). */
+    private static void punkt(BufferBuilder bb, Matrix4f m, Vector3f c, float s, float r, float g, float b, float a) {
+        Vector3f dir = new Vector3f(c).normalize();
+        Vector3f rechts = new Vector3f(dir).cross(0, 1, 0);
+        if (rechts.lengthSquared() < 1e-4f) rechts.set(1, 0, 0);
+        rechts.normalize().mul(s);
+        Vector3f hoch = new Vector3f(rechts).cross(dir).normalize().mul(s);
+        bb.vertex(m, c.x - rechts.x - hoch.x, c.y - rechts.y - hoch.y, c.z - rechts.z - hoch.z).texture(0, 1).color(r, g, b, a).light(HELL).next();
+        bb.vertex(m, c.x + rechts.x - hoch.x, c.y + rechts.y - hoch.y, c.z + rechts.z - hoch.z).texture(1, 1).color(r, g, b, a).light(HELL).next();
+        bb.vertex(m, c.x + rechts.x + hoch.x, c.y + rechts.y + hoch.y, c.z + rechts.z + hoch.z).texture(1, 0).color(r, g, b, a).light(HELL).next();
+        bb.vertex(m, c.x - rechts.x + hoch.x, c.y - rechts.y + hoch.y, c.z - rechts.z + hoch.z).texture(0, 0).color(r, g, b, a).light(HELL).next();
     }
 
     /** Heuschreckenschwarm: tausende Insekten um die Kamera, wenn sie im Schwarm ist. */

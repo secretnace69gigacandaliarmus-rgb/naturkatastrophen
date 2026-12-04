@@ -915,32 +915,51 @@ public final class Demo {
         warte(250);
         standort(3, 0, Float.NaN);
         foto("aliens_2_ueber_uns");
-        warte(200);
-        kamera(60, 10, 30, 30);
+        warte(180);
+        kamera(90, 12, 30, -60, 30);
         foto("aliens_3_seite");
-        warte(150);
-        himmel(3, -90f, 5f);
-        foto("aliens_4_boden");
-        warte(150);
-        kamera(90, 20, 120, 20);
-        foto("aliens_5_strahl");
-        warte(250);
-        kamera(90, 20, 200, 10);
+        warte(110);
+        kamera(110, 15, 120, -70, 30);
+        foto("aliens_4_todesstrahl");
+        warte(100);
+        himmel(10, -90f, 15f);
+        foto("aliens_5_boden");
+        warte(200);
+        kamera(100, 20, 200, -50, 30);
         foto("aliens_6_spaet");
     }
 
     private static void zombies() {
-        anreise("zombies", eines(OFFEN), 60, 14500, 190);
+        anreise("zombies", eines(OFFEN), 60, 13000, 190);
+        // Koeder: Dorfbewohner oben auf einem Turm - die Zombies muessen hochbauen, graben oder sprengen
+        SCHRITTE.add((c, s, t) -> {
+            if (t == 0) s.execute(() -> {
+                ServerWorld w = s.getOverworld();
+                for (int i = 0; i < 2; i++) {
+                    int x = basis.getX() + 10 + i * 6, z = basis.getZ() + 4;
+                    int y = Fx.bodenY(w, x, z);
+                    for (int h = 0; h < 7; h++) w.setBlockState(new BlockPos(x, y + h, z), net.minecraft.block.Blocks.COBBLESTONE.getDefaultState());
+                    net.minecraft.entity.passive.VillagerEntity v = net.minecraft.entity.EntityType.VILLAGER.create(w);
+                    if (v != null) {
+                        v.refreshPositionAndAngles(x + 0.5, y + 7, z + 0.5, 0, 0);
+                        v.setAiDisabled(true);
+                        v.setPersistent();
+                        w.spawnEntity(v);
+                    }
+                }
+            });
+            return t > 2;
+        });
         starten(Typ.ZOMBIES);
         foto("zombies_0_warnung", true);
         warte(160);
         himmel(3, -90f, 8f);
         foto("zombies_1_horde");
-        warte(200);
-        himmel(3, 0f, 8f);
-        foto("zombies_2_nah");
-        warte(200);
-        himmel(10, 90f, 25f);
+        warte(250);
+        himmel(5, -80f, 10f);
+        foto("zombies_2_turm");
+        warte(250);
+        himmel(14, -60f, 35f);
         foto("zombies_3_von_oben");
         warte(700);
         himmel(3, -90f, -25f);
@@ -969,7 +988,7 @@ public final class Demo {
         warte(500);
         kamera(60, 25, 200, 0, 40);
         foto("schwarzesloch_4_weit");
-        warte(600);
+        warte(430);
         kamera(45, 15, 300, 0, 40);
         foto("schwarzesloch_5_kollaps");
         warte(250);
@@ -1015,10 +1034,10 @@ public final class Demo {
         himmel(3, -90f, 5f);
         foto("eissturm_1_regen");
         warte(600);
-        himmel(3, 0f, 20f);
+        himmel(14, 0f, 30f);
         foto("eissturm_2_glatteis");
         warte(700);
-        himmel(3, 90f, -5f);
+        himmel(12, 90f, 20f);
         foto("eissturm_3_eiszapfen");
     }
 
@@ -1125,16 +1144,16 @@ public final class Demo {
         starten(Typ.TORNADO_AUSBRUCH);
         foto("ausbruch_0_warnung", true);
         warte(450);
-        himmel(4, 90f, 2f);
+        standort(4, 0, -6);
         foto("ausbruch_1_erster");
         warte(400);
-        himmel(25, 90f, 6f);
+        standort(25, 0, 2);
         foto("ausbruch_2_mehrere");
         warte(400);
-        himmel(25, 60f, 6f);
+        standort(25, 25, 2);
         foto("ausbruch_3_mehrere");
-        warte(500);
-        himmel(40, 120f, 15f);
+        warte(400);
+        standort(40, -25, 8);
         foto("ausbruch_4_weit");
     }
 

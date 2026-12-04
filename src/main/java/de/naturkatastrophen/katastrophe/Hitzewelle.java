@@ -50,7 +50,7 @@ public class Hitzewelle extends Katastrophe {
         if (s < 0.4f) return;
         for (ServerPlayerEntity sp : spielerNahe(mitte, 340)) {
             boolean sonne = Fx.imFreien(world, sp) && world.isDay() && !sp.isTouchingWater();
-            if (sonne && !sp.isCreative()) {
+            if (sonne && !sp.isCreative() && !sp.isSpectator()) {
                 sp.addExhaustion(0.025f * s);
                 if (alter % 200 == 0 && !sp.hasStatusEffect(StatusEffects.FIRE_RESISTANCE)) {
                     sp.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 140, 0));

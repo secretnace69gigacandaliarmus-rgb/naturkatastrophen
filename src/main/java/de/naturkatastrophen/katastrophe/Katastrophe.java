@@ -82,7 +82,8 @@ public abstract class Katastrophe {
 
     /** Spieler (nicht Zuschauer) im Umkreis. */
     protected java.util.List<ServerPlayerEntity> spielerNahe(Vec3d p, double r) {
-        return world.getPlayers(sp -> !sp.isSpectator() && sp.squaredDistanceTo(p) < r * r);
+        // Zuschauer zaehlen mit: die Welt soll sich auch um sie herum veraendern (Schaden bekommen sie keinen)
+        return world.getPlayers(sp -> sp.squaredDistanceTo(p) < r * r);
     }
 
     /** Zufaellige Stelle auf der Oberflaeche (oberster Block) im Umkreis, oder null in ungeladenen Chunks. */

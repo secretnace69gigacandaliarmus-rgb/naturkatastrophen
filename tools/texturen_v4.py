@@ -417,19 +417,19 @@ def zombie_hubschrauber():
 
 # ------------------------------------------------------------------ Tsunami
 
-def tsunami_wasser(w=64, h=128):
+def tsunami_wasser(w=256, h=256):
     lang = rauschen(w, h, 1.6, aniso=(1.0, 0.25))
     fein = rauschen(w, h, 1.0)
     f = np.clip(0.78 + 0.28 * (lang - 0.5) + 0.12 * (fein - 0.5), 0.55, 1)
     return np.dstack([f, f, f, np.ones((h, w))])
 
 
-def tsunami_schaum(n=64):
+def tsunami_schaum(n=256):
     grob = rauschen(n, n, 1.7)
     fein = rauschen(n, n, 0.9)
-    punkte = rng.random((14, 2)) * n
+    punkte = rng.random((40, 2)) * n
     kanten = T.voronoi_kanten(n, n, punkte)
-    netz = np.clip(1 - kanten / 2.2, 0, 1)
+    netz = np.clip(1 - kanten / 5.0, 0, 1)
     a = np.clip((grob - 0.35) * 2.2 + 0.6 * netz + 0.3 * (fein - 0.5), 0, 1)
     f = 0.88 + 0.12 * fein
     return np.dstack([f, f, f, a])
@@ -458,6 +458,13 @@ def blutmond(n=64):
     rand = np.clip((1 - r) / 0.06, 0, 1)
     rand_dunkel = 0.75 + 0.25 * np.sqrt(np.clip(1 - r * r, 0, 1))
     return np.dstack([np.clip(0.85 * f * rand_dunkel, 0, 1), 0.22 * f * rand_dunkel, 0.12 * f * rand_dunkel, rand])
+
+
+def sonnenscheibe(n=128):
+    y, x = np.mgrid[0:n, 0:n]
+    r = np.sqrt((x - n / 2 + 0.5) ** 2 + (y - n / 2 + 0.5) ** 2) / (n / 2)
+    f = np.clip((0.82 - r) / 0.18, 0, 1) ** 0.8
+    return np.dstack([f, f, f, f])
 
 
 def supernova(n=128):
@@ -719,8 +726,16 @@ def main():
                     ("tsunami_wasser", tsunami_wasser), ("tsunami_schaum", tsunami_schaum)]:
         T.speichern(os.path.join(ENT, name + ".png"), f())
     u = os.path.join(TEX, "umwelt")
-    for name, f in [("polarlicht", polarlicht), ("blutmond", blutmond), ("supernova", supernova)]:
+    for name, f in [("polarlicht", polarlicht), ("blutmond", blutmond), ("supernova", supernova),
+                    ("sonnenscheibe", sonnenscheibe)]:
         T.speichern(os.path.join(u, name + ".png"), f())
+    # weiche (lineare) Filterung fuer grosse, glatte Flaechen
+    import json
+    for pfad in [os.path.join(ENT, n + ".png") for n in ("glanz", "akkretion", "tsunami_wasser", "tsunami_schaum",
+                                                          "traktorstrahl", "strahl")] + \
+                [os.path.join(u, n + ".png") for n in ("polarlicht", "blutmond", "supernova", "sonnenscheibe")]:
+        with open(pfad + ".mcmeta", "w") as f:
+            json.dump({"texture": {"blur": True}}, f)
     T.speichern(os.path.join(TEX, "item", "nutella.png"), nutella())
     T.speichern(os.path.join(TEX, "item", "nutellabrot.png"), nutellabrot())
     T.speichern(os.path.join(TEX, "mob_effect", "vorahnung.png"), vorahnung())

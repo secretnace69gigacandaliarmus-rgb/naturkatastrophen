@@ -64,7 +64,7 @@ public class ZombieInvasion extends Katastrophe {
     }
 
     private List<ServerPlayerEntity> spielerInDerNaehe() {
-        return world.getPlayers(p -> !p.isSpectator() && p.squaredDistanceTo(mitte) < 220 * 220);
+        return world.getPlayers(p -> p.squaredDistanceTo(mitte) < 220 * 220);
     }
 
     private void welleStarten(int w) {
@@ -94,7 +94,7 @@ public class ZombieInvasion extends Katastrophe {
             int r = random.nextInt(100);
             zb.ausruesten(r < 38 ? InvasionsZombieEntity.GRAEBER : r < 62 ? InvasionsZombieEntity.BAUMEISTER
                     : r < 78 ? InvasionsZombieEntity.SPRENGMEISTER : InvasionsZombieEntity.SPRINGER);
-            zb.setTarget(sp);
+            if (!sp.isSpectator() && !sp.isCreative()) zb.setTarget(sp);
             world.spawnEntity(zb);
             zombies.add(zb);
             // kriecht aus der Erde

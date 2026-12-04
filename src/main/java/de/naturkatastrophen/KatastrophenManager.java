@@ -385,10 +385,23 @@ public final class KatastrophenManager {
             case HEUSCHRECKEN -> new Heuschrecken(world, pos, winkel);
             case HITZEWELLE -> new Hitzewelle(world, pos);
             case SPALTENERUPTION -> {
-                double d = perBefehl ? 45 : 45 + random.nextInt(20);
-                int x = MathHelper.floor(pos.x + rx * d), z = MathHelper.floor(pos.z + rz * d);
-                if (!Fx.geladen(world, x + 40, z + 40) || !Fx.geladen(world, x - 40, z - 40)) yield null;
-                yield new Spalteneruption(world, new BlockPos(x, Fx.grundY(world, x, z), z), winkel + Math.PI / 2);
+                // moeglichst auf festem Land aufreissen, nicht mitten in einem See
+                BlockPos ort = null;
+                for (int versuch = 0; versuch < 16 && ort == null; versuch++) {
+                    double d = (perBefehl ? 45 : 45 + random.nextInt(20)) + versuch * 4;
+                    double w = Math.atan2(rz, rx) + (versuch == 0 ? 0 : random.nextGaussian() * 0.9);
+                    int x = MathHelper.floor(pos.x + Math.cos(w) * d), z = MathHelper.floor(pos.z + Math.sin(w) * d);
+                    if (!Fx.geladen(world, x + 40, z + 40) || !Fx.geladen(world, x - 40, z - 40)) continue;
+                    BlockPos kandidat = new BlockPos(x, Fx.grundY(world, x, z), z);
+                    int trocken = 0;
+                    for (int i = -3; i <= 3; i++) {
+                        int qx = MathHelper.floor(x + Math.cos(winkel + Math.PI / 2) * i * 6), qz = MathHelper.floor(z + Math.sin(winkel + Math.PI / 2) * i * 6);
+                        if (world.getFluidState(new BlockPos(qx, Fx.grundY(world, qx, qz), qz)).isEmpty()
+                                && world.getFluidState(new BlockPos(qx, Fx.grundY(world, qx, qz) + 1, qz)).isEmpty()) trocken++;
+                    }
+                    if (trocken >= 6 || versuch == 15) ort = kandidat;
+                }
+                yield ort == null ? null : new Spalteneruption(world, ort, winkel + Math.PI / 2);
             }
             case KUGELBLITZE -> new Kugelblitze(world, pos);
             case SCHWERKRAFT -> {

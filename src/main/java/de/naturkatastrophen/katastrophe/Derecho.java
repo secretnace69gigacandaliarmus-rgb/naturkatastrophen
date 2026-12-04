@@ -67,7 +67,7 @@ public class Derecho extends Katastrophe implements Kraftfeld {
             stoppen();
             return;
         }
-        for (ServerPlayerEntity sp : world.getPlayers(p -> !p.isSpectator())) {
+        for (ServerPlayerEntity sp : world.getPlayers()) {
             float f = wetter != null ? wetter.einfluss(sp.getX(), sp.getZ()) : 0;
             double vorne = frontAbstand(sp.getPos());
             if (vorne > -60 && vorne < 40 && alter % 3 == 0) Fx.wackeln(world, sp.getPos(), 5, 0.25f, ModNetz.ART_SONSTIGES);

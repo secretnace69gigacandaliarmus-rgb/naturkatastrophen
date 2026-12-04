@@ -64,13 +64,13 @@ public class Meteor extends Katastrophe {
         super(world);
         this.mitte = ziel;
         if (schauer) {
-            // ein richtiger Schauer: 20 bis 35 Meteore, mal einzeln, mal in Salven
-            int n = 20 + random.nextInt(16);
+            // ein richtiger Schauer: 40 bis 60 Meteore, mal einzeln, mal in Salven
+            int n = 40 + random.nextInt(21);
             int t = 20;
             for (int i = 0; i < n; i++) {
-                Vec3d z = ziel.add(random.nextGaussian() * 60, 0, random.nextGaussian() * 60);
-                fluege.add(new Flug(z, 0.25f + random.nextFloat() * 0.4f, t));
-                t += random.nextInt(4) == 0 ? 2 + random.nextInt(6) : 12 + random.nextInt(28);
+                Vec3d z = ziel.add(random.nextGaussian() * 65, 0, random.nextGaussian() * 65);
+                fluege.add(new Flug(z, 0.25f + random.nextFloat() * 0.45f, t));
+                t += random.nextInt(3) == 0 ? random.nextInt(4) : 5 + random.nextInt(12);
             }
             Fx.warnung(world, ziel, 300, "METEORITENSCHAUER", "Dutzende Einschläge! In Deckung!");
         } else {

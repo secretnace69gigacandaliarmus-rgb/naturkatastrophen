@@ -120,7 +120,7 @@ public class AlienInvasion extends Katastrophe {
     /** Eine Stelle am Boden nahe einem Spieler. */
     @Nullable
     private Vec3d landePunkt(double min, double max) {
-        List<ServerPlayerEntity> spieler = world.getPlayers(p -> !p.isSpectator() && p.squaredDistanceTo(basis) < 200 * 200);
+        List<ServerPlayerEntity> spieler = world.getPlayers(p -> p.squaredDistanceTo(basis) < 200 * 200);
         Vec3d um = spieler.isEmpty() ? basis : spieler.get(random.nextInt(spieler.size())).getPos();
         for (int i = 0; i < 20; i++) {
             double a = random.nextDouble() * Math.PI * 2, d = min + random.nextDouble() * (max - min);

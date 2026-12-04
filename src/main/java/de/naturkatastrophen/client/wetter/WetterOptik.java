@@ -47,9 +47,9 @@ public record WetterOptik(
                 0.1f, 0.1f, 0.15f, 0f, s(ModSounds.POLARLICHT), v(0.7f), 0f);
         TABELLE[WetterTyp.BOEENWALZE.ordinal()] = new WetterOptik(0.25f, 0.29f, 0.34f, 0.32f, 0.35f, 0.40f, 0.62f, 90f, REGEN,
                 0.20f, 0.23f, 0.28f, 0.97f, s(ModSounds.HURRIKAN, ModSounds.STARKREGEN), v(0.9f, 0.8f), 0.02f);
-        TABELLE[WetterTyp.ALIEN.ordinal()] = new WetterOptik(0.20f, 0.32f, 0.26f, 0.24f, 0.36f, 0.30f, 0.55f, 260f, KEIN,
+        TABELLE[WetterTyp.ALIEN.ordinal()] = new WetterOptik(0.30f, 0.40f, 0.36f, 0.42f, 0.50f, 0.46f, 0.35f, 340f, KEIN,
                 0.18f, 0.24f, 0.22f, 0.8f, s(ModSounds.UFO), v(0.25f), 0.006f);
-        TABELLE[WetterTyp.BLUTMOND.ordinal()] = new WetterOptik(0.42f, 0.08f, 0.06f, 0.30f, 0.07f, 0.05f, 0.72f, 120f, KEIN,
+        TABELLE[WetterTyp.BLUTMOND.ordinal()] = new WetterOptik(0.48f, 0.10f, 0.07f, 0.36f, 0.10f, 0.08f, 0.45f, 150f, KEIN,
                 0.30f, 0.06f, 0.05f, 0.85f, s(ModSounds.WIND), v(0.3f), 0f);
         TABELLE[WetterTyp.SONNE.ordinal()] = new WetterOptik(0.95f, 0.45f, 0.25f, 0.95f, 0.5f, 0.3f, 0f, 500f, KEIN,
                 0f, 0f, 0f, 0f, s(), v(), 0f);
@@ -65,8 +65,8 @@ public record WetterOptik(
         if (typ == WetterTyp.IMPAKT && extra > 0.001f) {
             // Anflug des Riesenmeteors: der Himmel gluht orange
             float e = Math.min(1f, extra);
-            return new WetterOptik(lerp(e, 0.6f, 1.0f), lerp(e, 0.6f, 0.42f), lerp(e, 0.7f, 0.15f), lerp(e, 0.7f, 0.9f),
-                    lerp(e, 0.7f, 0.45f), lerp(e, 0.75f, 0.22f), 0f, 500f, KEIN, 0f, 0f, 0f, 0f, s(ModSounds.WIND), v(0.3f * e), 0f);
+            return new WetterOptik(lerp(e, 0.78f, 1.0f), lerp(e, 0.66f, 0.42f), lerp(e, 0.52f, 0.15f), lerp(e, 0.8f, 0.9f),
+                    lerp(e, 0.68f, 0.45f), lerp(e, 0.55f, 0.22f), 0f, 500f, KEIN, 0f, 0f, 0f, 0f, s(ModSounds.WIND), v(0.3f * e), 0f);
         }
         return von(typ);
     }
@@ -76,10 +76,17 @@ public record WetterOptik(
     }
 
     private static WetterOptik sonne(float e) {
+        if (e < 0.45f) {
+            // die Sonne blaeht sich auf: erst gleissend weissgelb ...
+            float t = e / 0.45f;
+            return new WetterOptik(lerp(t, 0.6f, 0.98f), lerp(t, 0.72f, 0.88f), lerp(t, 0.95f, 0.62f), lerp(t, 0.75f, 0.98f),
+                    lerp(t, 0.82f, 0.9f), lerp(t, 0.95f, 0.66f), 0f, 500f, KEIN, 0f, 0f, 0f, 0f, s(ModSounds.WIND), v(0.15f * t), 0f);
+        }
         if (e < 1) {
-            // die Sonne blaeht sich auf: der Himmel wird orange, dann rot
-            return new WetterOptik(lerp(e, 0.6f, 1.0f), lerp(e, 0.7f, 0.38f), lerp(e, 0.95f, 0.18f), lerp(e, 0.75f, 0.95f),
-                    lerp(e, 0.8f, 0.42f), lerp(e, 0.95f, 0.2f), 0f, 500f, KEIN, 0f, 0f, 0f, 0f, s(ModSounds.WIND), v(0.3f * e), 0f);
+            // ... dann orange und tiefrot
+            float t = (e - 0.45f) / 0.55f;
+            return new WetterOptik(1.0f, lerp(t, 0.88f, 0.38f), lerp(t, 0.62f, 0.18f), lerp(t, 0.98f, 0.95f),
+                    lerp(t, 0.9f, 0.42f), lerp(t, 0.66f, 0.2f), 0f, 500f, KEIN, 0f, 0f, 0f, 0f, s(ModSounds.WIND), v(0.15f + 0.15f * t), 0f);
         }
         if (e < 2) {
             float t = e - 1;

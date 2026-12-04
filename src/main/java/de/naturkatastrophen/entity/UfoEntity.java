@@ -74,7 +74,8 @@ public class UfoEntity extends FlyingEntity {
             return;
         }
         PlayerEntity ziel = world.getClosestPlayer(getX(), getY(), getZ(), 110, p -> !p.isSpectator() && !((PlayerEntity) p).isCreative());
-        if (ziel == null) ziel = world.getClosestPlayer(this, 110);
+        boolean echt = ziel != null;
+        if (ziel == null) ziel = world.getClosestPlayer(getX(), getY(), getZ(), 110, p -> true);
 
         // Entfuehrung: ueber einem Tier schweben und es hochziehen
         if (opfer != null && (!opfer.isAlive() || opfer.squaredDistanceTo(this) > 40 * 40)) opfer = null;
@@ -108,7 +109,7 @@ public class UfoEntity extends FlyingEntity {
                 winkel += 0.025;
                 double r = 20 + 6 * Math.sin(age * 0.01);
                 soll = new Vec3d(ziel.getX() + Math.cos(winkel) * r, ziel.getY() + 13 + 4 * Math.sin(age * 0.03), ziel.getZ() + Math.sin(winkel) * r);
-                if (--schussPause <= 0 && canSee(ziel)) {
+                if (echt && --schussPause <= 0 && canSee(ziel)) {
                     schussPause = 25 + random.nextInt(30);
                     Vec3d von = getPos().add(0, -0.4, 0);
                     Vec3d auf = ziel.getEyePos().add(ziel.getVelocity().multiply(6)).add(random.nextGaussian() * 0.8, 0, random.nextGaussian() * 0.8);

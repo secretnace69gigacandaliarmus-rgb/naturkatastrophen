@@ -49,8 +49,8 @@ public class Sonnensturm extends Katastrophe {
             if (random.nextInt(18) == 0) metallBlitz(sp);
             if (alter % 8 == 0) emp(sp);
             // Spieler in Metallruestung oder mit Metall in der Hand ziehen Blitze an
-            if (Fx.imFreien(world, sp) && metall(sp) && random.nextInt(500) == 0) blitz(sp.getBlockPos());
-            if (Fx.imFreien(world, sp) && random.nextInt(900) == 0) {
+            if (Fx.imFreien(world, sp) && !sp.isSpectator() && metall(sp) && random.nextInt(500) == 0) blitz(sp.getBlockPos());
+            if (Fx.imFreien(world, sp) && !sp.isSpectator() && random.nextInt(900) == 0) {
                 sp.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, 160, 0));
             }
         }

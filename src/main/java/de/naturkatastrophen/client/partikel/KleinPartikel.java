@@ -98,7 +98,7 @@ public class KleinPartikel extends SpriteBillboardParticle {
                 setColor(0.42f * g, 0.36f * g, 0.18f * g);
             }
             case LAVATROPFEN -> {
-                groesse = 0.18f + random.nextFloat() * 0.3f;
+                groesse = 0.4f + random.nextFloat() * 0.7f;
                 maxAge = 40 + random.nextInt(30);
                 gravityStrength = 1.0f;
                 velocityMultiplier = 0.99f;

@@ -189,7 +189,7 @@ public class TsunamiRenderer extends EntityRenderer<TsunamiEntity> {
             r = 0.03f + 0.18f * h;
             g = 0.20f + 0.42f * h;
             b = 0.26f + 0.38f * h;
-            a = alpha[c][j] * (0.93f - 0.2f * Math.min(1f, h));
+            a = alpha[c][j] * (0.98f - 0.1f * Math.min(1f, h));
         }
         vc.vertex(pos, x, y, z).color(r, g, b, a).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(licht)
                 .normal(nrm, n[0], n[1], n[2]).next();

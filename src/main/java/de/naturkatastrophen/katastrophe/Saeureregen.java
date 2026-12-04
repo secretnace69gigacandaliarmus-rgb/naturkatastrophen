@@ -81,7 +81,7 @@ public class Saeureregen extends Katastrophe {
     }
 
     private java.util.List<ServerPlayerEntity> spielerNaheFlach(double r) {
-        return world.getPlayers(sp -> !sp.isSpectator() && (sp.getX() - x) * (sp.getX() - x) + (sp.getZ() - z) * (sp.getZ() - z) < r * r);
+        return world.getPlayers(sp -> (sp.getX() - x) * (sp.getX() - x) + (sp.getZ() - z) * (sp.getZ() - z) < r * r);
     }
 
     private void aetzen(BlockPos p) {

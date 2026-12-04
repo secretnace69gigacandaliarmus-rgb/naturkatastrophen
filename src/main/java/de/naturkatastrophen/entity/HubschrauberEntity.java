@@ -67,6 +67,8 @@ public class HubschrauberEntity extends FlyingEntity {
         }
         PlayerEntity ziel = world.getClosestPlayer(getX(), getY(), getZ(), 128,
                 e -> e instanceof PlayerEntity p && !p.isSpectator() && !p.isCreative());
+        boolean echt = ziel != null;
+        if (ziel == null) ziel = world.getClosestPlayer(getX(), getY(), getZ(), 128, e -> true);
         Vec3d soll;
         if (ziel != null) {
             winkel += 0.012;
@@ -79,7 +81,7 @@ public class HubschrauberEntity extends FlyingEntity {
                 }
                 if (--bombe <= 0) {
                     bombe = 70 + random.nextInt(50);
-                    if (world.getGameRules().getBoolean(ModRegeln.ZERSTOERUNG)) {
+                    if (echt && world.getGameRules().getBoolean(ModRegeln.ZERSTOERUNG)) {
                         TntEntity tnt = new TntEntity(world, getX(), getY() - 2, getZ(), this);
                         tnt.setFuse(45);
                         tnt.setVelocity(getVelocity().multiply(0.5).add(0, -0.2, 0));
