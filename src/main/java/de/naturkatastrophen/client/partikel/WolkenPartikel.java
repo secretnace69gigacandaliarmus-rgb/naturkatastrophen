@@ -59,6 +59,11 @@ public class WolkenPartikel extends SpriteBillboardParticle {
         prevAngle = angle;
         angle += drehung;
         velocityX += wind;
+        if (glutDauer > 0 && velocityY < 0.12) {
+            // Aschesaeule: oben angekommen breitet sie sich schirmfoermig aus
+            if (Math.abs(velocityX) < 0.3) velocityX *= 1.015;
+            if (Math.abs(velocityZ) < 0.3) velocityZ *= 1.015;
+        }
         float p = age / (float) maxAge;
         float einblenden = Math.min(1f, age / 6f);
         float ausblenden = p > 0.55f ? (1 - p) / 0.45f : 1f;

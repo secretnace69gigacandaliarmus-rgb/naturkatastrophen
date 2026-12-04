@@ -72,6 +72,8 @@ public class Vulkan extends Katastrophe {
     private int kuehlSchicht;
     private final long samen;
     private final double[] lavaFront = new double[2];
+    private int[][] obenKarte = new int[0][0];
+    private int kartenRadius;
 
     public Vulkan(ServerWorld world, BlockPos basis) {
         super(world);
@@ -128,19 +130,34 @@ public class Vulkan extends Katastrophe {
 
     private void planeBau() {
         int r = (int) Math.ceil(radius * 1.2);
+        kartenRadius = r;
+        obenKarte = new int[r * 2 + 1][r * 2 + 1];
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
-                int oben = kegelHoehe(dx, dz);
-                if (oben == Integer.MIN_VALUE) continue;
+                obenKarte[dx + r][dz + r] = Integer.MIN_VALUE;
+                int kegel = kegelHoehe(dx, dz);
+                if (kegel == Integer.MIN_VALUE) continue;
                 int x = basis.getX() + dx, z = basis.getZ() + dz;
                 if (!Fx.geladen(world, x, z)) continue;
                 int start = world.getTopY(Heightmap.Type.OCEAN_FLOOR, x, z);
+                // Am Fuss folgt der Hang dem Gelaende, weiter oben der festen Kegelform: keine Steilwand am Rand
+                int rel = kegel - basis.getY();
+                double t = MathHelper.clamp(rel / (hoehe * 0.4), 0, 1);
+                double mischung = t * t * (3 - 2 * t);
+                int oben = (int) Math.round(MathHelper.lerp(mischung, start - 1 + rel, kegel));
+                obenKarte[dx + r][dz + r] = oben;
                 for (int y = start; y <= oben; y++) bauListe.add(new BlockPos(x, y, z));
             }
         }
         // Schicht fuer Schicht von unten nach oben, innerhalb einer Schicht zufaellig
         Collections.shuffle(bauListe, new java.util.Random(random.nextLong()));
         bauListe.sort(Comparator.comparingInt(BlockPos::getY));
+    }
+
+    private int oberflaeche(int dx, int dz) {
+        int r = kartenRadius;
+        if (Math.abs(dx) > r || Math.abs(dz) > r) return Integer.MIN_VALUE;
+        return obenKarte[dx + r][dz + r];
     }
 
     /** Lava laeuft dort ueber, wo der Kraterrand am niedrigsten ist. */
@@ -170,7 +187,7 @@ public class Vulkan extends Katastrophe {
 
     private BlockState gestein(BlockPos p) {
         int dx = p.getX() - basis.getX(), dz = p.getZ() - basis.getZ();
-        int oben = kegelHoehe(dx, dz);
+        int oben = oberflaeche(dx, dz);
         if (p.getY() < oben - 1) return ModBloecke.VULKANGESTEIN.getDefaultState();
 
         double d = Math.sqrt(dx * dx + dz * dz);
@@ -271,7 +288,7 @@ public class Vulkan extends Katastrophe {
             naechstePhase(Phase.AUSBRUCH);
             naechsterKnall = 0;
             naechsterBlitz = 60;
-            naechsterStrom = 120;
+            naechsterStrom = 160;
             naechsteLawine = 240 + random.nextInt(120);
         }
     }
@@ -289,11 +306,11 @@ public class Vulkan extends Katastrophe {
         double kx = kx(), ky = ky(), kz = kz();
 
         // Aschesaeule: steigt hoch auf und breitet sich oben schirmfoermig aus
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             Fx.partikelGenau(world, ModPartikel.ASCHEWOLKE,
                     kx + random.nextGaussian() * kraterRadius * 0.4, ky + 1 + random.nextDouble() * 2,
                     kz + random.nextGaussian() * kraterRadius * 0.4,
-                    random.nextGaussian() * 0.04, 0.55 + random.nextDouble() * 0.4, random.nextGaussian() * 0.04);
+                    random.nextGaussian() * 0.05, 0.55 + random.nextDouble() * 0.4, random.nextGaussian() * 0.05);
         }
         // Lavafontaene
         for (int i = 0; i < 6; i++) {
@@ -307,9 +324,9 @@ public class Vulkan extends Katastrophe {
             blitz();
             naechsterBlitz = t + 50 + random.nextInt(140);
         }
-        if (bauen && t >= naechsterStrom && lavastroeme < 16) {
+        if (bauen && t >= naechsterStrom) {
             lavastrom();
-            naechsterStrom = t + 55 + random.nextInt(40);
+            naechsterStrom = t + 10 + random.nextInt(6);
         }
         if (t >= naechsteLawine) {
             lawineStarten();
@@ -373,20 +390,23 @@ public class Vulkan extends Katastrophe {
         world.spawnEntity(blitz);
     }
 
-    /** Lavastrom: die Front wandert Stueck fuer Stueck eine Rinne hinab. */
+    /** Lavafluesse: in jeder Ueberlaufrinne wandert die Lavafront stetig den Hang hinab. */
     private void lavastrom() {
-        int i = random.nextInt(lavaRichtungen.size());
-        double w = lavaRichtungen.get(i) + random.nextGaussian() * 0.06;
-        double d = kraterRadius + 2 + lavaFront[i];
-        lavaFront[i] += 4 + random.nextInt(4);
-        if (d > radius * 0.8) return;
-        int x = MathHelper.floor(kx() + Math.cos(w) * d), z = MathHelper.floor(kz() + Math.sin(w) * d);
-        if (!Fx.geladen(world, x, z)) return;
-        BlockPos p = new BlockPos(x, world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z), z);
-        if (world.isAir(p)) {
-            world.setBlockState(p, Blocks.LAVA.getDefaultState());
-            lavastroeme++;
-            Fx.partikelGenau(world, ModPartikel.DAMPF, x + 0.5, p.getY() + 1, z + 0.5, 0, 0.1, 0);
+        for (int i = 0; i < lavaRichtungen.size(); i++) {
+            double d = kraterRadius + 1.5 + lavaFront[i];
+            if (d > radius * 0.85) continue;
+            lavaFront[i] += 2.0 + random.nextDouble();
+            double w = lavaRichtungen.get(i) + Math.sin(d * 0.15 + i * 2) * 0.07;
+            int x = MathHelper.floor(kx() + Math.cos(w) * d), z = MathHelper.floor(kz() + Math.sin(w) * d);
+            if (!Fx.geladen(world, x, z)) continue;
+            BlockPos p = new BlockPos(x, world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z), z);
+            if (world.isAir(p)) {
+                world.setBlockState(p, Blocks.LAVA.getDefaultState());
+                lavastroeme++;
+                if (random.nextInt(3) == 0) {
+                    Fx.partikelGenau(world, ModPartikel.DAMPF, x + 0.5, p.getY() + 1, z + 0.5, 0, 0.08, 0);
+                }
+            }
         }
     }
 

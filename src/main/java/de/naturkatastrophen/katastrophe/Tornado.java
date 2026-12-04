@@ -57,9 +57,9 @@ public class Tornado extends Katastrophe {
             entity.setPosition(x, y, z);
             world.spawnEntity(entity);
         }
-        // Tornados entstehen aus Gewittern
-        if (!world.isThundering()) {
-            world.setWeather(0, dauer + 1200, true, true);
+        // Tornados kommen mit Unwetter: Regen (Blitze erzeugt der Tornado selbst)
+        if (!world.isRaining()) {
+            world.setWeather(0, dauer + 1200, true, false);
         }
     }
 
@@ -82,7 +82,7 @@ public class Tornado extends Katastrophe {
         truemmer.removeIf(Entity::isRemoved);
 
         if (alter % 2 == 0) Fx.wackeln(world, new Vec3d(x, y, z), 45, 0.32f * s, ModNetz.ART_SONSTIGES);
-        if (random.nextInt(240) == 0) blitz();
+        if (random.nextInt(200) == 0) blitz();
     }
 
     /** Entstehung (Trichter senkt sich), Reifephase, Aufloesung (wird zum duennen Seil). */

@@ -44,6 +44,7 @@ public final class Demo {
     private static int warten;
 
     private static BlockPos basis = BlockPos.ORIGIN;
+    private static Vec3d letztesZiel = Vec3d.ZERO;
     private static Direction meer = Direction.EAST;
 
     private Demo() {}
@@ -160,6 +161,7 @@ public final class Demo {
                     ServerPlayerEntity p = spieler(s);
                     p.teleport(w, basis.getX() + 0.5, basis.getY() + 2, basis.getZ() + 0.5, -90f, 0f);
                     Katastrophe k = KatastrophenManager.starte(w, typ, p.getPos(), p, true);
+                    if (k != null) letztesZiel = k.getPosition();
                     Naturkatastrophen.LOGGER.info("DEMO {} gestartet bei {}", typ, k != null ? k.getPosition() : "nein");
                 });
             }
@@ -177,7 +179,8 @@ public final class Demo {
                 s.execute(() -> {
                     ServerWorld w = s.getOverworld();
                     List<Katastrophe> aktiv = KatastrophenManager.liste();
-                    Vec3d ziel = aktiv.isEmpty() ? Vec3d.ofCenter(basis) : aktiv.get(0).getPosition();
+                    if (!aktiv.isEmpty()) letztesZiel = aktiv.get(0).getPosition();
+                    Vec3d ziel = letztesZiel;
                     double a = Math.toRadians(winkel);
                     double ax = ziel.x + Math.cos(a) * abstand, az = ziel.z + Math.sin(a) * abstand;
                     int boden = w.getTopY(Heightmap.Type.MOTION_BLOCKING, MathHelper.floor(ax), MathHelper.floor(az));
@@ -185,7 +188,7 @@ public final class Demo {
                     schauen(s, auge, ziel.add(0, zielHoehe, 0));
                 });
             }
-            return t > 2;
+            return t > 50; // Chunks am neuen Kamerastandort fertig zeichnen lassen
         });
     }
 

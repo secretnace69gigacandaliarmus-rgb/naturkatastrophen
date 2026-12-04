@@ -47,8 +47,8 @@ public class Erdbeben extends Katastrophe {
 
     private record Stoss(int start, int dauer, float staerke, boolean haupt) {}
 
-    /** Ein Schritt entlang der Verwerfung. */
-    private record RissSchritt(int x, int z, int breite, int tiefe, int hebX, int hebZ, boolean heben) {}
+    /** Ein Schritt entlang der Verwerfung: offen = {x, z, tiefe}, heben = {x, z, hub}. */
+    private record RissSchritt(List<int[]> offen, List<int[]> heben) {}
 
     private final BlockPos zentrum;
     private final List<Stoss> stoesse = new ArrayList<>();
@@ -88,8 +88,8 @@ public class Erdbeben extends Katastrophe {
     private void planeVerwerfung() {
         double winkel = random.nextDouble() * Math.PI;
         double nx = -Math.sin(winkel), nz = Math.cos(winkel); // Normale zur Verwerfung
-        int seite = random.nextBoolean() ? 1 : -1;            // welche Seite angehoben wird
-        int laenge = 26 + random.nextInt(14);
+        int seite = random.nextBoolean() ? 1 : -1;            // diese Seite wird angehoben
+        int laenge = 28 + random.nextInt(14);
 
         // beide Richtungen vom Epizentrum aus, abwechselnd, damit der Riss nach aussen waechst
         double[] px = {zentrum.getX() + 0.5, zentrum.getX() + 0.5};
@@ -104,12 +104,25 @@ public class Erdbeben extends Katastrophe {
                 double fx = px[richtung] + nx * versatz[richtung];
                 double fz = pz[richtung] + nz * versatz[richtung];
                 double rest = 1.0 - i / (double) laenge;
-                int breite = rest > 0.75 ? 3 : rest > 0.4 ? 2 : (random.nextInt(3) == 0 ? 2 : 1);
-                int tiefe = Math.max(3, (int) Math.round(4 + 9 * rest + random.nextGaussian()));
-                int hebX = MathHelper.floor(fx + nx * seite * (breite + 0.6));
-                int hebZ = MathHelper.floor(fz + nz * seite * (breite + 0.6));
-                verwerfung.add(new RissSchritt(MathHelper.floor(fx), MathHelper.floor(fz), breite, tiefe,
-                        hebX, hebZ, rest > 0.15));
+
+                int breite = rest > 0.75 ? 4 : rest > 0.5 ? 3 : rest > 0.25 ? 2 : 1;
+                if (random.nextInt(4) == 0) breite = Math.max(1, breite - 1);
+                List<int[]> offen = new ArrayList<>();
+                for (int b = 0; b < breite; b++) {
+                    double o = b - (breite - 1) / 2.0;
+                    int tiefe = (int) Math.max(3, Math.round(5 + 10 * rest - Math.abs(o) * 2 + random.nextGaussian()));
+                    offen.add(new int[]{MathHelper.floor(fx + nx * o), MathHelper.floor(fz + nz * o), tiefe});
+                }
+                List<int[]> heben = new ArrayList<>();
+                if (rest > 0.1) {
+                    int hub = rest > 0.55 ? 2 : 1;
+                    for (int k = 0; k < 3; k++) {
+                        double o = seite * (breite / 2.0 + 0.5 + k);
+                        heben.add(new int[]{MathHelper.floor(fx + nx * o), MathHelper.floor(fz + nz * o),
+                                k == 2 ? Math.max(1, hub - 1) : hub});
+                    }
+                }
+                verwerfung.add(new RissSchritt(offen, heben));
             }
         }
     }
@@ -202,14 +215,12 @@ public class Erdbeben extends Katastrophe {
 
     /** Oeffnet die Verwerfung Schritt fuer Schritt vom Epizentrum nach aussen. */
     private void rissOeffnen() {
-        for (int n = 0; n < 2 && rissIndex < verwerfung.size(); n++) {
+        for (int n = 0; n < 3 && rissIndex < verwerfung.size(); n++) {
             RissSchritt s = verwerfung.get(rissIndex++);
-            for (int b = 0; b < s.breite(); b++) {
-                int x = s.x() + (b > 0 ? (random.nextBoolean() ? 1 : 0) : 0) - (b == 2 ? 1 : 0);
-                int z = s.z() + (b > 0 ? (random.nextBoolean() ? 0 : 1) : 0) - (b == 2 ? 1 : 0);
-                spalteAufreissen(x, z, s.tiefe() - b * 2);
+            for (int[] o : s.offen()) spalteAufreissen(o[0], o[1], o[2]);
+            for (int[] h : s.heben()) {
+                for (int k = 0; k < h[2]; k++) anheben(h[0], h[1]);
             }
-            if (s.heben()) anheben(s.hebX(), s.hebZ());
         }
     }
 
