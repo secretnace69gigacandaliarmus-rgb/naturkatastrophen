@@ -55,7 +55,7 @@ public class AlienEntity extends HostileEntity implements RangedAttackMob {
     }
 
     @Override
-    public void shootAt(LivingEntity ziel, float zug) {
+    public void attack(LivingEntity ziel, float zug) {
         Vec3d von = getEyePos().add(getRotationVector().multiply(0.6)).add(0, -0.3, 0);
         Vec3d auf = ziel.getEyePos().add(0, -0.3, 0).add(random.nextGaussian() * 0.5, random.nextGaussian() * 0.3, random.nextGaussian() * 0.5);
         LaserEntity.schiessen(getWorld(), this, von, auf, 1.8f, 4.5f);

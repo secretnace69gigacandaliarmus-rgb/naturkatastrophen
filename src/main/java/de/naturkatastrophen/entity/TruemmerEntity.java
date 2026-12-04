@@ -189,7 +189,7 @@ public class TruemmerEntity extends Entity {
                 return;
             }
         }
-        if (onGround && tempo < 0.08) {
+        if (isOnGround() && tempo < 0.08) {
             if (++ruhig > 20) {
                 landen(world, 0);
                 return;
