@@ -240,8 +240,14 @@ public final class KatastrophenManager {
                 yield hang == null ? null : new Bergsturz(world, hang);
             }
             case VULKAN -> {
+                // so weit weg wie moeglich, aber in geladenen Chunks (kleine Sichtweite auf Servern)
                 double d = perBefehl ? 125 : 135 + random.nextInt(20);
                 int x = MathHelper.floor(pos.x + rx * d), z = MathHelper.floor(pos.z + rz * d);
+                while (d > 70 && !(Fx.geladen(world, x, z) && Fx.geladen(world, x + 60, z + 60) && Fx.geladen(world, x - 60, z - 60))) {
+                    d -= 10;
+                    x = MathHelper.floor(pos.x + rx * d);
+                    z = MathHelper.floor(pos.z + rz * d);
+                }
                 if (!Fx.geladen(world, x, z)) yield null;
                 yield new Vulkan(world, new BlockPos(x, world.getTopY(Heightmap.Type.OCEAN_FLOOR, x, z), z));
             }

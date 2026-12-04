@@ -265,6 +265,10 @@ public class Meteor extends Katastrophe {
 
     @Override
     public Vec3d getPosition() {
+        // waehrend des Fluges: der erste Meteor, der noch unterwegs ist (fuer Kamera und /katastrophe liste)
+        for (Flug f : fluege) {
+            if (!f.fertig && f.entity != null && !f.entity.isRemoved()) return f.entity.getPos();
+        }
         return mitte;
     }
 }

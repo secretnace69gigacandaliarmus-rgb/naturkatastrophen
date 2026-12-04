@@ -46,6 +46,7 @@ public final class WetterClient {
     private static float himmel;          // wie stark das eigene Wetter den Himmel bestimmt (0..1)
     private static float dunkel;
     private static float nebel;
+    private static float wolkenAus;
     private static float nebelEnde = 200;
     private static float niederschlag;
     private static int niederschlagArt;
@@ -129,7 +130,7 @@ public final class WetterClient {
         ClientWorld world = client.world;
         if (world == null || client.player == null) {
             ZELLEN.clear();
-            himmel = dunkel = nebel = niederschlag = 0;
+            himmel = dunkel = nebel = niederschlag = wolkenAus = 0;
             for (WetterSound s : SOUNDS.values()) s.beenden();
             SOUNDS.clear();
             return;
@@ -147,14 +148,18 @@ public final class WetterClient {
         }
 
         Vec3d kamera = client.gameRenderer.getCamera().getPos();
-        float max = 0, dunkelZiel = 0, nebelZiel = 0;
+        float max = 0, dunkelZiel = 0, nebelZiel = 0, regenZiel = 0, wolkenZiel = 0;
         double wx = 0, wz = 0;
         WetterOptik herrschend = null;
         LAUTSTAERKE.clear();
         for (Zelle z : ZELLEN.values()) {
+            // Vanilla-Wolken schon ausblenden, wenn sich eine Zelle naehert (sonst haengen Kloetzchenwolken vor der Front)
+            double ndx = kamera.x - z.x, ndz = kamera.z - z.z;
+            wolkenZiel = Math.max(wolkenZiel, (float) MathHelper.clamp((z.radius + 260 - Math.sqrt(ndx * ndx + ndz * ndz)) / 200, 0, 1) * z.staerke);
             float f = einfluss(z, kamera.x, kamera.z);
             if (f <= 0.001f) continue;
             WetterOptik o = WetterOptik.von(z.typ);
+            if (o.niederschlag() != WetterOptik.KEIN) regenZiel = Math.max(regenZiel, f * regenFaktor(z, kamera.x, kamera.z));
             Vec3d w = windVon(z, kamera.x, kamera.z, f);
             wx += w.x;
             wz += w.z;
@@ -181,7 +186,8 @@ public final class WetterClient {
             nebelEnde += (herrschend.nebelEnde() - nebelEnde) * 0.03f;
             niederschlagArt = herrschend.niederschlag();
         }
-        niederschlag += ((herrschend != null && herrschend.niederschlag() != WetterOptik.KEIN ? max : 0) - niederschlag) * 0.04f;
+        niederschlag += ((herrschend != null && herrschend.niederschlag() != WetterOptik.KEIN ? regenZiel : 0) - niederschlag) * 0.04f;
+        wolkenAus += (wolkenZiel - wolkenAus) * 0.05f;
 
         sounds(client);
         if (herrschend != null) effekte(client, world, kamera, herrschend, max);
@@ -330,6 +336,44 @@ public final class WetterClient {
 
     public static float nebelStaerke() {
         return nebel;
+    }
+
+    /**
+     * Superzelle: kraeftiger Niederschlag vor allem in der Vorderflanke, unter der rotierenden
+     * Wolkenbasis und auf der Rueckseite ist es fast trocken - dort sieht man den Tornado.
+     */
+    private static float regenFaktor(Zelle z, double px, double pz) {
+        if (z.typ != WetterTyp.SUPERZELLE) return 1f;
+        double dx = px - z.x, dz = pz - z.z;
+        double d = Math.sqrt(dx * dx + dz * dz);
+        double wl = Math.sqrt(z.windX * z.windX + z.windZ * z.windZ);
+        // Vorderflanke: links vor der Zugbahn (wie bei echten Superzellen)
+        float vorne = wl < 1e-4 || d < 1e-3 ? 0.5f : (float) ((dx * z.windZ - dz * z.windX) / (d * wl) * 0.5 + 0.5);
+        float kern = (float) MathHelper.clamp((d - z.radius * 0.18) / (z.radius * 0.25), 0, 1);
+        return 0.12f + 0.88f * glatt(0.35f, 0.85f, vorne) * kern;
+    }
+
+    private static float glatt(float a, float b, float x) {
+        float t = MathHelper.clamp((x - a) / (b - a), 0f, 1f);
+        return t * t * (3 - 2 * t);
+    }
+
+    /** true, wenn eigenes Wetter den Nebel bestimmt. */
+    public static boolean nebelAktiv() {
+        return nebel > 0.05f;
+    }
+
+    /** true, wenn die Vanilla-Wolken unter einer Sturmfront ausgeblendet werden sollen. */
+    public static boolean vanillaWolkenAus() {
+        return wolkenAus > 0.3f;
+    }
+
+    /**
+     * Minecraft faerbt das Himmelslicht blau, wenn der Himmel dunkel wird (Mondlicht). Bei Unwettern soll das Licht
+     * grau bleiben: der Blauanteil wird an Rot/Gruen angeglichen.
+     */
+    public static float lichtBlau(float rg, float b) {
+        return MathHelper.lerp(MathHelper.clamp(dunkel * 2.2f, 0f, 1f), b, Math.min(1f, rg * 1.05f));
     }
 
     public static float niederschlag() {

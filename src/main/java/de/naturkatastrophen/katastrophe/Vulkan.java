@@ -358,7 +358,7 @@ public class Vulkan extends Katastrophe {
         if (t % 140 == 0) Fx.ton(world, kx, ky, kz, ModSounds.VULKAN_GROLLEN, 12f, 0.9f);
 
         // Aschewolke verdunkelt den Himmel weit und breit
-        wetter(WetterTyp.ASCHE, kx, kz, radius * 5f);
+        wetter(WetterTyp.ASCHE, kx, kz, radius * 2.4f);
         if (wetter != null) {
             wetter.setzen(kx + 25, kz, MathHelper.clamp(t / 300f, 0f, 1f));
             wetter.wind(0.12, 0);

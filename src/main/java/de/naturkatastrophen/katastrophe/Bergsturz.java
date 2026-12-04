@@ -78,14 +78,14 @@ public class Bergsturz extends Katastrophe {
     }
 
     private void planeAbriss() {
-        int r = 7;
+        int r = 11;
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
                 if (dx * dx + dz * dz * 0.6 > r * r) continue;
                 int x = abriss.getX() + dx, z = abriss.getZ() + dz;
                 if (!Fx.geladen(world, x, z)) continue;
                 int top = Fx.grundY(world, x, z);
-                int dicke = 3 + random.nextInt(3);
+                int dicke = 4 + random.nextInt(4);
                 for (int k = 1; k <= dicke; k++) abrissBloecke.add(new BlockPos(x, top - k, z));
             }
         }
@@ -95,11 +95,11 @@ public class Bergsturz extends Katastrophe {
     protected void tickIntern() {
         // 1) Abriss: der Hang loest sich
         if (abrissIndex < abrissBloecke.size()) {
-            for (int n = 0; n < 40 && abrissIndex < abrissBloecke.size(); n++) {
+            for (int n = 0; n < 140 && abrissIndex < abrissBloecke.size(); n++) {
                 BlockPos p = abrissBloecke.get(abrissIndex++);
                 BlockState s = world.getBlockState(p);
                 if (!zerstoerungAn() || !Fx.zerstoerbar(world, p, s, 4f)) continue;
-                if (random.nextInt(5) == 0) {
+                if (random.nextInt(6) == 0) {
                     FallingBlockEntity f = FallingBlockEntity.spawnFromBlock(world, p, s);
                     Vec3d dir = richtung(0);
                     f.setVelocity(dir.x * 0.6, 0.2, dir.z * 0.6);
@@ -137,7 +137,7 @@ public class Bergsturz extends Katastrophe {
     }
 
     private void walze(Vec3d p, Vec3d dir, int i) {
-        double breite = 5 + Math.min(10, i * 0.25);
+        double breite = 7 + Math.min(14, i * 0.35);
         ParticleEffect wolke = lawine ? ModPartikel.SCHNEESTAUB : ModPartikel.STAUB;
         for (int k = 0; k < 8; k++) {
             Fx.partikelGenau(world, wolke, p.x + random.nextGaussian() * breite * 0.6, p.y + random.nextDouble() * 4,

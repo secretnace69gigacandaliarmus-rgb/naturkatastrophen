@@ -4,6 +4,7 @@ import de.naturkatastrophen.KatastrophenManager;
 import de.naturkatastrophen.ModRegeln;
 import de.naturkatastrophen.Naturkatastrophen;
 import de.naturkatastrophen.katastrophe.Katastrophe;
+import de.naturkatastrophen.katastrophe.Tornado;
 import de.naturkatastrophen.katastrophe.Typ;
 import de.naturkatastrophen.util.Fx;
 import java.util.ArrayList;
@@ -39,11 +40,13 @@ public final class Demo {
         boolean tick(MinecraftClient client, MinecraftServer server, int t);
     }
 
-    private static final List<RegistryKey<Biome>> OFFEN = List.of(BiomeKeys.PLAINS, BiomeKeys.SUNFLOWER_PLAINS,
-            BiomeKeys.SAVANNA, BiomeKeys.MEADOW);
+    private static final List<RegistryKey<Biome>> OFFEN = List.of(BiomeKeys.PLAINS, BiomeKeys.SUNFLOWER_PLAINS);
+    private static final List<RegistryKey<Biome>> BERGE = List.of(BiomeKeys.JAGGED_PEAKS, BiomeKeys.STONY_PEAKS,
+            BiomeKeys.FROZEN_PEAKS, BiomeKeys.SNOWY_SLOPES);
+    private static final List<RegistryKey<Biome>> KUESTENLAND = List.of(BiomeKeys.PLAINS, BiomeKeys.SUNFLOWER_PLAINS,
+            BiomeKeys.BEACH, BiomeKeys.SNOWY_BEACH, BiomeKeys.SNOWY_PLAINS, BiomeKeys.DESERT, BiomeKeys.SAVANNA);
     private static final List<RegistryKey<Biome>> WUESTE = List.of(BiomeKeys.DESERT, BiomeKeys.BADLANDS);
-    private static final List<RegistryKey<Biome>> KALT = List.of(BiomeKeys.SNOWY_PLAINS, BiomeKeys.SNOWY_TAIGA,
-            BiomeKeys.ICE_SPIKES, BiomeKeys.GROVE, BiomeKeys.SNOWY_SLOPES);
+    private static final List<RegistryKey<Biome>> KALT = List.of(BiomeKeys.SNOWY_PLAINS, BiomeKeys.ICE_SPIKES);
 
     private static final List<Schritt> SCHRITTE = new ArrayList<>();
     private static int index;
@@ -226,7 +229,7 @@ public final class Demo {
                         for (int i = 0; i < n; i++) {
                             double a = i / (double) n * Math.PI * 2;
                             BlockPos p = start.add((int) (Math.cos(a) * r), 0, (int) (Math.sin(a) * r)).withY(64);
-                            if (w.getBiome(p).isIn(BiomeTags.IS_OCEAN) || w.getBiome(p).isIn(BiomeTags.IS_RIVER)) continue;
+                            if (!eines(KUESTENLAND).test(w.getBiome(p))) continue;
                             for (Direction d : Direction.Type.HORIZONTAL) {
                                 if (w.getBiome(p.offset(d, 30)).isIn(BiomeTags.IS_OCEAN)
                                         && w.getBiome(p.offset(d, 80)).isIn(BiomeTags.IS_OCEAN)
@@ -265,6 +268,8 @@ public final class Demo {
                     letzterTyp = typ;
                     Katastrophe k = KatastrophenManager.starte(w, typ, p.getPos(), p, true, option);
                     if (k != null) letztesZiel = k.getPosition();
+                    // die Kamera ist der Spieler: der Tornado soll ihr nicht hinterherjagen
+                    for (Katastrophe a : KatastrophenManager.liste()) if (a instanceof Tornado t) t.zielLoeschen();
                     Naturkatastrophen.LOGGER.info("DEMO {} gestartet bei {}", typ, k != null ? k.getPosition() : "nein");
                 });
             }
@@ -297,8 +302,9 @@ public final class Demo {
                     Vec3d z = ziel();
                     double a = Math.toRadians(winkel);
                     double ax = z.x + Math.cos(a) * abstand, az = z.z + Math.sin(a) * abstand;
-                    int boden = w.getTopY(Heightmap.Type.MOTION_BLOCKING, MathHelper.floor(ax), MathHelper.floor(az));
-                    Vec3d auge = new Vec3d(ax, Math.max(boden, z.y) + hoehe, az);
+                    BlockPos ap = BlockPos.ofFloored(ax, 0, az);
+                    int boden = w.getTopY(Heightmap.Type.MOTION_BLOCKING, ap.getX(), ap.getZ());
+                    Vec3d auge = new Vec3d(ax, freieHoehe(w, ap, Math.max(boden, z.y) + hoehe), az);
                     double zy = Math.max(z.y, w.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, MathHelper.floor(z.x), MathHelper.floor(z.z)));
                     schauen(s, auge, new Vec3d(z.x, zy + zielHoehe, z.z));
                 });
@@ -313,14 +319,24 @@ public final class Demo {
             if (t == 0) {
                 s.execute(() -> {
                     Vec3d z = ziel();
-                    Vec3d auge = new Vec3d(basis.getX() + 0.5, basis.getY() + hoehe, basis.getZ() + 0.5);
+                    Vec3d auge = new Vec3d(basis.getX() + 0.5, freieHoehe(s.getOverworld(), basis, basis.getY() + hoehe), basis.getZ() + 0.5);
                     Vec3d d = z.subtract(auge);
                     float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)) + yawVersatz;
-                    spieler(s).teleport(s.getOverworld(), auge.x, auge.y, auge.z, yaw, pitch);
+                    float p = Float.isNaN(pitch) ? (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))) : pitch;
+                    spieler(s).teleport(s.getOverworld(), auge.x, auge.y, auge.z, yaw, p);
                 });
             }
             return t > 15;
         });
+    }
+
+    /** Hoehe ueber allen Baumkronen in der Naehe (damit die Kamera nicht in Blaettern steckt). */
+    private static double freieHoehe(ServerWorld w, BlockPos p, double wunsch) {
+        int top = 0;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) top = Math.max(top, w.getTopY(Heightmap.Type.MOTION_BLOCKING, p.getX() + dx, p.getZ() + dz));
+        }
+        return Math.max(wunsch, top + 1.6);
     }
 
     /** Kamera zwischen Katastrophe und Basis (z. B. Hurrikan): abstand vom Zentrum in Richtung Basis. */
@@ -401,6 +417,7 @@ public final class Demo {
                 letzterTyp = Typ.TORNADO;
                 Katastrophe k = KatastrophenManager.starte(w, Typ.TORNADO, p.getPos().add(meer.getOffsetX() * 40, 0, meer.getOffsetZ() * 40),
                         p, true, "wasserhose");
+                if (k instanceof Tornado t) t.zielLoeschen();
                 if (k != null) letztesZiel = k.getPosition();
                 Naturkatastrophen.LOGGER.info("DEMO WASSERHOSE gestartet bei {}", k != null ? k.getPosition() : "nein");
             });
@@ -569,7 +586,7 @@ public final class Demo {
                     Vec3d aufsMeer = new Vec3d(meer.getOffsetX(), 0, meer.getOffsetZ());
                     Vec3d auge = Vec3d.ofCenter(basis).subtract(aufsMeer.multiply(30)).add(seite.multiply(28));
                     int boden = w.getTopY(Heightmap.Type.MOTION_BLOCKING, MathHelper.floor(auge.x), MathHelper.floor(auge.z));
-                    auge = new Vec3d(auge.x, Math.max(boden, basis.getY()) + 9, auge.z);
+                    auge = new Vec3d(auge.x, freieHoehe(w, BlockPos.ofFloored(auge), Math.max(boden, basis.getY()) + 9), auge.z);
                     Vec3d blick = Vec3d.ofCenter(basis).add(aufsMeer.multiply(35)).add(0, 4, 0);
                     schauen(s, auge, blick);
                 });
@@ -645,7 +662,7 @@ public final class Demo {
     }
 
     private static void bergsturz() {
-        anreise("bergsturz", b -> b.isIn(BiomeTags.IS_MOUNTAIN), 60, 6000, 300);
+        anreise("bergsturz", eines(BERGE), 50, 6000, 300);
         // tiefsten Punkt in der Naehe suchen, damit ein Hang darueber liegt
         SCHRITTE.add((c, s, t) -> {
             if (t == 0) s.execute(() -> {
@@ -712,12 +729,15 @@ public final class Demo {
     private static void meteor() {
         anreise("meteor", eines(OFFEN), 60, 12800, 190);
         starten(Typ.METEOR);
-        standort(3, 0, -38);
+        standort(3, 0, Float.NaN);
         foto("meteor_1_anflug", true);
-        warte(35);
-        standort(3, 0, -20);
-        foto("meteor_2_naeher");
         warte(30);
+        standort(3, 0, Float.NaN);
+        foto("meteor_2_naeher");
+        warte(20);
+        standort(3, 0, Float.NaN);
+        foto("meteor_2b_kurz_davor");
+        warte(12);
         standort(3, 0, -4);
         foto("meteor_3_einschlag");
         warte(35);
@@ -735,10 +755,10 @@ public final class Demo {
         });
         starten(Typ.METEOR, "schauer", 0f);
         warte(30);
-        standort(6, 0, -30);
+        standort(6, 0, Float.NaN);
         foto("meteor_6_schauer");
         warte(40);
-        standort(6, 0, -15);
+        standort(6, 0, Float.NaN);
         foto("meteor_7_schauer");
         warte(160);
         standort(30, 0, 30);

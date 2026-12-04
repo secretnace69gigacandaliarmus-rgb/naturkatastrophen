@@ -71,7 +71,7 @@ public class TornadoRenderer extends EntityRenderer<TornadoEntity> {
                     new Huelle(0.85f, 0.9f, 0.74f, 0.78f, 0.84f, 0.07f, 2, 1f),
                     new Huelle(1.35f, 0.4f, 0.84f, 0.87f, 0.92f, 0.05f, 2, 1f)};
             case TornadoEntity.FEUER -> new Huelle[]{
-                    new Huelle(1.25f, 0.5f, 0.17f, 0.15f, 0.14f, 0.03f, 2, 1f)};
+                    new Huelle(1.3f, 0.22f, 0.24f, 0.21f, 0.2f, 0.03f, 2, 1f)};
             default -> new Huelle[]{
                     new Huelle(0.80f, 1.0f, 0.30f, 0.30f, 0.32f, 0.05f, 2, 1f),
                     new Huelle(1.0f, 0.88f, 0.40f, 0.40f, 0.42f, 0.034f, 3, 1f),

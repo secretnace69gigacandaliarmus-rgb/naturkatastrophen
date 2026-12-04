@@ -5,7 +5,9 @@
   "compatibilityLevel": "JAVA_17",
   "client": [
     "BackgroundRendererMixin",
-    "ClientWorldMixin"
+    "ClientWorldMixin",
+    "LightmapTextureManagerMixin",
+    "WorldRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

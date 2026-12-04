@@ -31,7 +31,9 @@ public final class WetterRenderer {
     // je Art: Fallgeschwindigkeit der Textur, Schraeglage durch Wind, Alpha, seitliches Treiben, Farbe
     private static final float[] FALL = {0, 0.09f, 0.16f, 0.010f, 0.004f, 0.008f};
     private static final float[] SCHRAEG = {0, 1.6f, 0.9f, 4.0f, 6.0f, 2.0f};
-    private static final float[] ALPHA = {0, 0.75f, 0.9f, 0.95f, 0.9f, 0.9f};
+    private static final float[] ALPHA = {0, 0.34f, 0.5f, 0.6f, 0.45f, 0.3f};
+    // Anteil der Saeulen, in denen es sichtbar faellt (Grundwert, Zuwachs mit der Staerke)
+    private static final float[] DICHTE = {0, 0.25f, 0.3f, 0.45f, 0.5f, 0.25f};
     private static final float[] TREIBEN = {0, 0, 0, 0.03f, 0.07f, 0.01f};
     private static final int HIMMEL_LICHT = 15 << 20;
 
@@ -57,7 +59,15 @@ public final class WetterRenderer {
         RenderSystem.setShader(GameRenderer::getParticleProgram);
 
         decken(m, k, zeit);
+        // die Staubwand ist viele hundert Bloecke breit: sie soll nicht im normalen Sichtweiten-Nebel verschwinden
+        float nebelStart = RenderSystem.getShaderFogStart(), nebelEnde = RenderSystem.getShaderFogEnd();
+        if (!WetterClient.nebelAktiv()) {
+            RenderSystem.setShaderFogStart(Math.max(nebelStart, 400f));
+            RenderSystem.setShaderFogEnd(Math.max(nebelEnde, 900f));
+        }
         waende(m, k, zeit);
+        RenderSystem.setShaderFogStart(nebelStart);
+        RenderSystem.setShaderFogEnd(nebelEnde);
         niederschlag(m, k, zeit, world);
 
         ctx.lightmapTextureManager().disable();
@@ -158,8 +168,8 @@ public final class WetterRenderer {
             double richtung = Math.atan2(z.windZ, z.windX);
             for (int lage = 0; lage < 2; lage++) {
                 float r = z.radius - lage * 14;
-                int seg = 48, hoehen = 8;
-                float y0 = (float) k.y - 40, y1 = 185;
+                int seg = 64, hoehen = 10;
+                float y0 = (float) k.y - 40, y1 = 235;
                 for (int j = 0; j < seg; j++) {
                     for (int i = 0; i < hoehen; i++) {
                         wandPunkt(bb, m, k, z, zeit, lage, r, richtung, j / (float) seg, i / (float) hoehen, y0, y1);
@@ -175,19 +185,20 @@ public final class WetterRenderer {
 
     private static void wandPunkt(BufferBuilder bb, Matrix4f m, Vec3d k, WetterClient.Zelle z, float zeit, int lage,
                                   float r, double richtung, float s, float t, float y0, float y1) {
-        double spanne = Math.toRadians(80);
+        double spanne = Math.toRadians(105);
         double w = richtung - spanne + s * spanne * 2;
         // die Wand ist oben vorgewoelbt und brodelt
         float wulst = 1 + 0.025f * MathHelper.sin((float) (w * 11 + zeit * 0.01)) + 0.03f * t * t;
         double wx = z.x + Math.cos(w) * r * wulst, wz = z.z + Math.sin(w) * r * wulst;
         float y = y0 + (y1 - y0) * t;
-        float rand = Math.min(glatt(0f, 0.15f, s), glatt(1f, 0.85f, s));
-        float a = z.staerke * 0.97f * (1 - glatt(0.55f, 1f, t)) * rand * (lage == 0 ? 1f : 0.7f);
+        float rand = Math.min(glatt(0f, 0.38f, s), glatt(1f, 0.62f, s));
+        float kuppe = 1 - glatt(0.45f + 0.25f * (float) Math.sin(w * 7 + lage * 2) * 0.5f + 0.12f, 1f, t);
+        float a = z.staerke * (lage == 0 ? 1f : 0.8f) * kuppe * rand;
         float u = (float) (s * spanne * 2 * r / 60.0) + lage * 0.31f;
         float v = y / 55f - zeit * 0.0035f;
-        float hell = 0.62f + 0.38f * t;
+        float hell = 0.5f + 0.42f * t + (lage == 1 ? 0.08f : 0f);
         bb.vertex(m, (float) (wx - k.x), y - (float) k.y, (float) (wz - k.z)).texture(u, v)
-                .color(0.88f * hell, 0.66f * hell, 0.42f * hell, a).light(HIMMEL_LICHT).next();
+                .color(0.86f * hell, 0.60f * hell, 0.36f * hell, a).light(HIMMEL_LICHT).next();
     }
 
     // ------------------------------------------------------------ Niederschlag
@@ -217,6 +228,9 @@ public final class WetterRenderer {
                     if (yUnten >= yOben) continue;
                     double cx = x + 0.5 - k.x, cz = z + 0.5 - k.z;
                     double laenge = Math.sqrt(cx * cx + cz * cz);
+                    int hash2 = (x * 73856093) ^ (z * 19349663) ^ (lage * 83492791);
+                    float auswahl = ((hash2 * hash2 * 15731 + hash2 * 789221) >>> 9 & 0xFFFF) / 65535f;
+                    if (auswahl > DICHTE[art] + 0.35f * n) continue;
                     double nx = laenge > 0.01 ? -cz / laenge * 0.5 : 0.5, nz = laenge > 0.01 ? cx / laenge * 0.5 : 0;
                     int hash = (x * 3129871) ^ (z * 116129781) ^ (lage * 7919);
                     float zufall = ((hash * hash * 42317861 + hash * 11) >>> 8 & 0xFFFF) / 65535f;
@@ -227,12 +241,13 @@ public final class WetterRenderer {
                     float vVersatz = -zeit * tempo + zufall * 3;
                     float u0 = zufall + zeit * TREIBEN[art] * windLaenge * 3, u1 = u0 + 1;
                     float v0 = yUnten * 0.25f + vVersatz, v1 = yOben * 0.25f + vVersatz;
-                    float a = ALPHA[art] * n * (1 - d2 / (float) (radius * radius)) * (lage == 0 ? 1f : 0.6f);
+                    float nah = glatt(1.0f, 4.5f, (float) laenge);
+                    float a = ALPHA[art] * n * (1 - d2 / (float) (radius * radius)) * (lage == 0 ? 1f : 0.6f) * (0.2f + 0.8f * nah);
                     pos.set(x, Math.max(top, ky), z);
                     int licht = WorldRenderer.getLightmapCoordinates(world, pos);
-                    float rf = art == WetterOptik.SAND ? 0.95f : art == WetterOptik.ASCHE ? 0.6f : 0.92f;
-                    float gf = art == WetterOptik.SAND ? 0.78f : art == WetterOptik.ASCHE ? 0.58f : 0.95f;
-                    float bf = art == WetterOptik.SAND ? 0.55f : art == WetterOptik.ASCHE ? 0.56f : 1f;
+                    float rf = art == WetterOptik.SAND ? 0.95f : art == WetterOptik.ASCHE ? 0.45f : art == WetterOptik.REGEN ? 0.78f : 0.92f;
+                    float gf = art == WetterOptik.SAND ? 0.78f : art == WetterOptik.ASCHE ? 0.43f : art == WetterOptik.REGEN ? 0.80f : 0.94f;
+                    float bf = art == WetterOptik.SAND ? 0.55f : art == WetterOptik.ASCHE ? 0.42f : art == WetterOptik.REGEN ? 0.83f : 0.97f;
                     float yu = (float) (yUnten - k.y), yo = (float) (yOben - k.y);
                     bb.vertex(m, (float) (cx - nx), yu, (float) (cz - nz)).texture(u0, v0).color(rf, gf, bf, a).light(licht).next();
                     bb.vertex(m, (float) (cx + nx), yu, (float) (cz + nz)).texture(u1, v0).color(rf, gf, bf, a).light(licht).next();

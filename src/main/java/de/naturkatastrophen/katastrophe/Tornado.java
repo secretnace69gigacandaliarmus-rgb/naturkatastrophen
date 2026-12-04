@@ -44,7 +44,7 @@ public class Tornado extends Katastrophe {
     private final float groesse;
     private double x, y, z;
     private double richtung;
-    @Nullable private final UUID ziel;
+    @Nullable private UUID ziel;
     private final int dauer;
     @Nullable private TornadoEntity entity;
     private final List<FallingBlockEntity> truemmer = new ArrayList<>();
@@ -307,6 +307,11 @@ public class Tornado extends Katastrophe {
     @Override
     public Typ getTyp() {
         return form == TornadoEntity.FEUER ? Typ.FEUERWIRBEL : Typ.TORNADO;
+    }
+
+    /** Der Tornado zieht nicht mehr gezielt auf einen Spieler zu (Vorfuehrung). */
+    public void zielLoeschen() {
+        this.ziel = null;
     }
 
     @Override
