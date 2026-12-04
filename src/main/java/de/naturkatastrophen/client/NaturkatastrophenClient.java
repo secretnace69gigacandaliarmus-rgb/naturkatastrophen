@@ -41,6 +41,8 @@ public class NaturkatastrophenClient implements ClientModInitializer {
             client.execute(() -> KameraWackeln.empfangen(staerke, art));
         });
 
+        Demo.init();
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             KameraWackeln.tick(client);
             TornadoEffekte.tick(client);

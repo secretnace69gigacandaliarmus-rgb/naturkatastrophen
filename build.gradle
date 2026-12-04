@@ -18,6 +18,26 @@ loom {
             vmArg "-Dnaturkatastrophen.selbsttest=true"
             runDir "run"
         }
+        // Erzeugt nur eine Welt und beendet den Server (Vorbereitung fuer die Demo)
+        welt {
+            server()
+            name "Welt"
+            vmArg "-Dnaturkatastrophen.nurwelt=true"
+            runDir "run"
+        }
+        // Automatische Vorfuehrung mit Screenshots (Client)
+        demo {
+            client()
+            name "Demo"
+            vmArg "-Dnaturkatastrophen.demo=" + (System.getenv("DEMO") ?: "tornado,vulkan,erdbeben,tsunami")
+            programArg "--quickPlaySingleplayer"
+            programArg "demo"
+            programArg "--width"
+            programArg "1280"
+            programArg "--height"
+            programArg "720"
+            runDir "run"
+        }
     }
 }
 

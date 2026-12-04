@@ -19,6 +19,13 @@ public final class Selbsttest {
     private Selbsttest() {}
 
     public static void init() {
+        if (Boolean.getBoolean("naturkatastrophen.nurwelt")) {
+            // nur eine Welt erzeugen (fuer die Demo) und sofort beenden
+            ServerTickEvents.END_SERVER_TICK.register(server -> {
+                if (++tick == 40) server.stop(false);
+            });
+            return;
+        }
         if (!Boolean.getBoolean("naturkatastrophen.selbsttest")) return;
         Naturkatastrophen.LOGGER.info("SELBSTTEST aktiviert");
         ServerTickEvents.END_SERVER_TICK.register(Selbsttest::tick);
