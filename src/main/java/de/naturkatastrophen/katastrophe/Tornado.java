@@ -34,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public class Tornado extends Katastrophe {
     private static final double EINFLUSS = 26.0;
-    private static final int MAX_TRUEMMER = 45;
+    private static final int MAX_TRUEMMER = 14;
 
     private double x, y, z;
     private double richtung;
@@ -150,7 +150,9 @@ public class Tornado extends Katastrophe {
             double nvy = v.y;
 
             double trichter = TornadoEntity.trichterRadius(t, s) * 1.1 + 1.0;
-            if (r < trichter && rel < hoehe - 14) {
+            // Bloecke fliegen nicht bis in die Wolke, sondern werden in niedriger Hoehe herausgeschleudert
+            double maxHub = e instanceof FallingBlockEntity ? 14 : hoehe - 14;
+            if (r < trichter && rel < maxHub) {
                 nvy = Math.min(0.85, nvy + 0.04 + (0.06 + 0.12 * s) * (1 - r / trichter));
                 e.fallDistance = 0;
             }
@@ -167,7 +169,7 @@ public class Tornado extends Katastrophe {
         double kern = 1.5 + 2.5 * s;
 
         // Kern: Bloecke werden herausgerissen und fliegen als Truemmer mit
-        for (int i = 0; i < 3 && truemmer.size() < MAX_TRUEMMER; i++) {
+        for (int i = 0; i < 3; i++) {
             double a = random.nextDouble() * Math.PI * 2;
             double r = Math.sqrt(random.nextDouble()) * (kern + 3);
             int bx = MathHelper.floor(x + Math.cos(a) * r), bz = MathHelper.floor(z + Math.sin(a) * r);
@@ -175,14 +177,18 @@ public class Tornado extends Katastrophe {
             BlockPos oben = new BlockPos(bx, world.getTopY(Heightmap.Type.WORLD_SURFACE, bx, bz) - 1, bz);
             BlockState st = world.getBlockState(oben);
             if (st.isAir() || !st.getFluidState().isEmpty()) continue;
-            if (st.isReplaceable()) {
-                world.breakBlock(oben, false);
+            if (st.isReplaceable() || st.isIn(BlockTags.LEAVES)) {
+                world.breakBlock(oben, false); // zerfetzt: nur Bruchstuecke
                 continue;
             }
             float maxHaerte = r < kern ? 2.6f : 0.7f;
             if (!Fx.zerstoerbar(world, oben, st, maxHaerte)) continue;
+            if (truemmer.size() >= MAX_TRUEMMER || random.nextInt(3) > 0) {
+                world.breakBlock(oben, false); // meist zerbricht der Block nur
+                continue;
+            }
             FallingBlockEntity block = FallingBlockEntity.spawnFromBlock(world, oben, st);
-            block.setVelocity(-Math.sin(a) * 0.4, 0.5 + random.nextDouble() * 0.4, Math.cos(a) * 0.4);
+            block.setVelocity(-Math.sin(a) * 0.4, 0.35 + random.nextDouble() * 0.25, Math.cos(a) * 0.4);
             block.velocityModified = true;
             block.setHurtEntities(2.0f, 10);
             truemmer.add(block);

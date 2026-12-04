@@ -109,7 +109,7 @@ public class LavabombeEntity extends Entity {
             Vec3d richtung = letzteGeschwindigkeit.lengthSquared() > 1e-4 ? letzteGeschwindigkeit.normalize() : new Vec3d(0, -1, 0);
             BlockPos ziel = BlockPos.ofFloored(p.add(richtung.multiply(0.9)));
             BlockState s = world.getBlockState(ziel);
-            if (g > 0.55f && Fx.zerstoerbar(world, ziel, s, 3f)) {
+            if (g > 0.75f && random.nextBoolean() && Fx.zerstoerbar(world, ziel, s, 3f)) {
                 world.setBlockState(ziel, ModBloecke.GLUEHENDES_LAVAGESTEIN.getDefaultState());
             }
             BlockPos hier = getBlockPos();

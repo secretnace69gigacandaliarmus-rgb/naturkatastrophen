@@ -8,6 +8,7 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.particle.ParticleEffect;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -75,6 +76,48 @@ public final class Fx {
     /** Erste freie Hoehe ueber dem Boden (Laub wird ignoriert). */
     public static int bodenY(ServerWorld world, int x, int z) {
         return world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+    }
+
+    /**
+     * Erste freie Hoehe ueber dem echten Erdboden: Baeume, Pflanzen und Wasser werden uebersprungen.
+     */
+    public static int grundY(ServerWorld world, int x, int z) {
+        int y = bodenY(world, x, z) - 1;
+        BlockPos.Mutable p = new BlockPos.Mutable(x, y, z);
+        int min = world.getBottomY() + 1;
+        while (y > min) {
+            p.setY(y);
+            BlockState s = world.getBlockState(p);
+            if (s.isAir() || s.isIn(BlockTags.LOGS) || s.isIn(BlockTags.LEAVES) || s.isReplaceable()) {
+                y--;
+            } else {
+                break;
+            }
+        }
+        return y + 1;
+    }
+
+    /** Glattes 2D-Rauschen (0..1) fuer zusammenhaengende Flaechen statt Zufallsflecken. */
+    public static double rauschen2d(int x, int z, double skala, long seed) {
+        double fx = x / skala, fz = z / skala;
+        int x0 = (int) Math.floor(fx), z0 = (int) Math.floor(fz);
+        double tx = fx - x0, tz = fz - z0;
+        tx = tx * tx * (3 - 2 * tx);
+        tz = tz * tz * (3 - 2 * tz);
+        double a = hash(x0, z0, seed), b = hash(x0 + 1, z0, seed);
+        double c = hash(x0, z0 + 1, seed), d = hash(x0 + 1, z0 + 1, seed);
+        double oben = a + (b - a) * tx, unten = c + (d - c) * tx;
+        return oben + (unten - oben) * tz;
+    }
+
+    private static double hash(int x, int z, long seed) {
+        long h = seed ^ (x * 0x9E3779B97F4A7C15L) ^ (z * 0xC2B2AE3D27D4EB4FL);
+        h ^= h >>> 33;
+        h *= 0xff51afd7ed558ccdL;
+        h ^= h >>> 33;
+        h *= 0xc4ceb9fe1a85ec53L;
+        h ^= h >>> 33;
+        return (h >>> 11) * 0x1.0p-53;
     }
 
     /** Darf dieser Block von einer Katastrophe zerstoert werden? Keine Truhen, kein Grundgestein usw. */

@@ -104,7 +104,7 @@ public class Erdbeben extends Katastrophe {
                 double fx = px[richtung] + nx * versatz[richtung];
                 double fz = pz[richtung] + nz * versatz[richtung];
                 double rest = 1.0 - i / (double) laenge;
-                int breite = rest > 0.7 ? 2 : (rest > 0.3 && random.nextInt(3) == 0 ? 2 : 1);
+                int breite = rest > 0.75 ? 3 : rest > 0.4 ? 2 : (random.nextInt(3) == 0 ? 2 : 1);
                 int tiefe = Math.max(3, (int) Math.round(4 + 9 * rest + random.nextGaussian()));
                 int hebX = MathHelper.floor(fx + nx * seite * (breite + 0.6));
                 int hebZ = MathHelper.floor(fz + nz * seite * (breite + 0.6));
@@ -175,7 +175,7 @@ public class Erdbeben extends Katastrophe {
             int bx = zentrum.getX() + random.nextInt(r * 2 + 1) - r;
             int bz = zentrum.getZ() + random.nextInt(r * 2 + 1) - r;
             if (!Fx.geladen(world, bx, bz)) continue;
-            int by = Fx.bodenY(world, bx, bz);
+            int by = Fx.grundY(world, bx, bz);
             BlockState s = world.getBlockState(new BlockPos(bx, by - 1, bz));
             if (s.isAir() || !s.getFluidState().isEmpty()) continue;
             Fx.partikel(world, new BlockStateParticleEffect(ParticleTypes.BLOCK, s),
@@ -205,8 +205,8 @@ public class Erdbeben extends Katastrophe {
         for (int n = 0; n < 2 && rissIndex < verwerfung.size(); n++) {
             RissSchritt s = verwerfung.get(rissIndex++);
             for (int b = 0; b < s.breite(); b++) {
-                int x = s.x() + (b == 1 ? (random.nextBoolean() ? 1 : 0) : 0);
-                int z = s.z() + (b == 1 ? (random.nextBoolean() ? 0 : 1) : 0);
+                int x = s.x() + (b > 0 ? (random.nextBoolean() ? 1 : 0) : 0) - (b == 2 ? 1 : 0);
+                int z = s.z() + (b > 0 ? (random.nextBoolean() ? 0 : 1) : 0) - (b == 2 ? 1 : 0);
                 spalteAufreissen(x, z, s.tiefe() - b * 2);
             }
             if (s.heben()) anheben(s.hebX(), s.hebZ());
@@ -215,12 +215,15 @@ public class Erdbeben extends Katastrophe {
 
     private void spalteAufreissen(int x, int z, int tiefe) {
         if (!Fx.geladen(world, x, z)) return;
-        int oben = Fx.bodenY(world, x, z);
+        int oben = Fx.grundY(world, x, z);
         for (int y = oben - 1; y >= oben - tiefe && y > world.getBottomY() + 2; y--) {
             BlockPos p = new BlockPos(x, y, z);
             if (Fx.zerstoerbar(world, p, world.getBlockState(p), 6f)) world.breakBlock(p, false);
         }
-        Fx.partikelGenau(world, ModPartikel.STAUB, x + 0.5, oben, z + 0.5, 0, 0.06, 0);
+        for (int i = 0; i < 2; i++) {
+            Fx.partikelGenau(world, ModPartikel.STAUB, x + random.nextDouble(), oben + 0.2, z + random.nextDouble(),
+                    random.nextGaussian() * 0.03, 0.05 + random.nextDouble() * 0.05, random.nextGaussian() * 0.03);
+        }
         if (tiefe > 9 && random.nextInt(10) == 0) {
             BlockPos grund = new BlockPos(x, oben - tiefe - 1, z);
             if (Fx.zerstoerbar(world, grund, world.getBlockState(grund), 6f)) {
@@ -232,7 +235,7 @@ public class Erdbeben extends Katastrophe {
     /** Hebt eine Bodensaeule um einen Block an (Gelaendestufe an der Verwerfung). */
     private void anheben(int x, int z) {
         if (!Fx.geladen(world, x, z)) return;
-        BlockPos oben = new BlockPos(x, Fx.bodenY(world, x, z) - 1, z);
+        BlockPos oben = new BlockPos(x, Fx.grundY(world, x, z) - 1, z);
         BlockState s = world.getBlockState(oben);
         if (!s.isFullCube(world, oben) || !Fx.zerstoerbar(world, oben, s, 3f)) return;
         BlockPos neu = oben.up();

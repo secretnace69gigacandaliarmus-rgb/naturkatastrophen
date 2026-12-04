@@ -109,7 +109,7 @@ public class WolkenPartikel extends SpriteBillboardParticle {
     }
 
     public static Fabrik aschewolke(SpriteProvider s) {
-        return new Fabrik(s, 0.30f, 0.29f, 0.29f, 0.95f, 3.0f, 13.0f, 380, 0.992f, 0.0f, 0.0025f, 25);
+        return new Fabrik(s, 0.30f, 0.29f, 0.29f, 0.95f, 4.0f, 17.0f, 440, 0.993f, 0.0f, 0.0025f, 30);
     }
 
     public static Fabrik dampf(SpriteProvider s) {
@@ -117,7 +117,7 @@ public class WolkenPartikel extends SpriteBillboardParticle {
     }
 
     public static Fabrik wassernebel(SpriteProvider s) {
-        return new Fabrik(s, 0.93f, 0.96f, 1.0f, 0.6f, 1.5f, 5.0f, 55, 0.95f, 0.005f, 0f, 0);
+        return new Fabrik(s, 0.93f, 0.96f, 1.0f, 0.42f, 1.2f, 3.8f, 45, 0.95f, 0.005f, 0f, 0);
     }
 
     public static Fabrik rauch(SpriteProvider s) {

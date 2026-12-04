@@ -205,12 +205,12 @@ public class Tsunami extends Katastrophe {
             double kamm = pegel + h + 0.3;
 
             // brechender Kamm: Tropfen fliegen nach vorne
-            Fx.partikel(world, ModPartikel.GISCHT, px, kamm, pz, 5, 0.6, 0.3, 0.6, 0.12);
+            Fx.partikel(world, ModPartikel.GISCHT, px, kamm, pz, 8, 0.7, 0.2, 0.7, 0.1);
             Fx.partikelGenau(world, ModPartikel.GISCHT, px, kamm, pz,
                     dirX * 0.35 + random.nextGaussian() * 0.05, 0.15 + random.nextDouble() * 0.1,
                     dirZ * 0.35 + random.nextGaussian() * 0.05);
-            // vom Kamm geblasene Gischtwolke
-            if (h > 4) {
+            // vom Kamm geblasene Gischtwolke (nur ab und zu, sonst verdeckt sie das Wasser)
+            if (h > 4 && random.nextInt(3) == 0) {
                 Fx.partikelGenau(world, ModPartikel.WASSERNEBEL, px, kamm + 0.5, pz,
                         -dirX * 0.12 + random.nextGaussian() * 0.03, 0.05 + random.nextDouble() * 0.05,
                         -dirZ * 0.12 + random.nextGaussian() * 0.03);

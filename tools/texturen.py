@@ -136,14 +136,15 @@ def lavagestein_gluehend(frames=8):
 
 # ------------------------------------------------------------------ Partikel
 
-def wolke(groesse=32):
+def wolke(groesse=64):
     """Weiche, bauschige Wolke (graustufig, wird im Spiel eingefaerbt)."""
     ys, xs = np.mgrid[0:groesse, 0:groesse] + 0.5
     c = groesse / 2
-    radial = 1 - ((xs - c) ** 2 + (ys - c) ** 2) / (c * c)
-    n = rauschen(groesse, groesse, 1.3)
-    form = radial * 0.85 + (n - 0.5) * 0.9
-    alpha = smoothstep(0.05, 0.55, form) * 0.95
+    radial = np.clip(1 - ((xs - c) ** 2 + (ys - c) ** 2) / (c * c), 0, 1)
+    n = rauschen(groesse, groesse, 1.5)
+    form = radial * 0.9 + (n - 0.5) * 0.7
+    # sehr weicher Rand, damit grosse Partikel keine Treppenkanten zeigen
+    alpha = smoothstep(0.0, 0.7, form) ** 1.6 * 0.95 * smoothstep(0.0, 0.35, radial)
     # Licht von oben links: bauschiger Look
     licht = np.roll(np.roll(n, 2, 0), 2, 1)
     hell = 0.62 + 0.38 * smoothstep(0.2, 0.9, 0.5 * licht + 0.5 * (1 - ys / groesse))
@@ -193,7 +194,7 @@ def tornado_textur(w=128, h=256):
     n1 = rauschen(w, h, 1.4, aniso=(0.25, 1.0))   # in Drehrichtung gestreckt
     n2 = rauschen(w, h, 1.1)
     n = 0.7 * n1 + 0.3 * n2
-    alpha = 0.25 + 0.75 * smoothstep(0.25, 0.75, n)
+    alpha = 0.6 + 0.4 * smoothstep(0.25, 0.75, n)
     hell = 0.55 + 0.45 * smoothstep(0.1, 0.95, 0.6 * n2 + 0.4 * n1)
     return np.dstack([hell, hell, hell, alpha])
 
@@ -242,7 +243,7 @@ def main():
 
     p = os.path.join(TEX, "particle")
     for i in range(4):
-        speichern(os.path.join(p, f"wolke_{i}.png"), wolke())
+        speichern(os.path.join(p, f"wolke_{i}.png"), wolke(64))
     for i in range(3):
         speichern(os.path.join(p, f"flocke_{i}.png"), flocke())
         speichern(os.path.join(p, f"gischt_{i}.png"), gischt())

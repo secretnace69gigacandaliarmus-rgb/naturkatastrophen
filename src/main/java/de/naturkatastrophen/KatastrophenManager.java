@@ -125,7 +125,7 @@ public final class KatastrophenManager {
                 yield new Erdbeben(world, new BlockPos(x, Fx.bodenY(world, x, z), z));
             }
             case VULKAN -> {
-                double d = perBefehl ? 75 : 90 + random.nextInt(25);
+                double d = perBefehl ? 95 : 110 + random.nextInt(15);
                 int x = MathHelper.floor(pos.x + rx * d);
                 int z = MathHelper.floor(pos.z + rz * d);
                 if (!Fx.geladen(world, x, z)) yield null;
